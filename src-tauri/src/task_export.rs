@@ -312,6 +312,7 @@ impl SaveTargetProvider for DialogSaveTarget<'_> {
 
 /// 真实渲染器：交给 Windows WebView2 打印适配器。
 struct NativeRenderer<'a> {
+    #[cfg_attr(not(windows), allow(dead_code))]
     app: &'a AppHandle,
 }
 

@@ -18,13 +18,26 @@ const APP_DIR: &str = "com.calendar.desktop";
 /// 诊断日志文件名
 const LOG_FILE: &str = "task-export.log";
 
-/// 诊断日志路径：`%APPDATA%\com.calendar.desktop\task-export.log`。
+/// 诊断日志路径：Windows 为 `%APPDATA%\com.calendar.desktop\task-export.log`，
+/// macOS 为 `~/Library/Application Support/com.calendar.desktop/task-export.log`，
+/// Linux 为 `$XDG_CONFIG_HOME` 或 `~/.config/com.calendar.desktop/task-export.log`。
 ///
 /// 不使用 `AppHandle` 取路径，因为 panic 钩子必须在任何线程都能安全调用，
 /// 且要能在 Tauri 尚未就绪时工作。
 pub fn log_path() -> Option<PathBuf> {
-    let base = std::env::var_os("APPDATA")?;
-    Some(PathBuf::from(base).join(APP_DIR).join(LOG_FILE))
+    #[cfg(windows)]
+    let base = std::env::var_os("APPDATA").map(PathBuf::from)?;
+    #[cfg(target_os = "macos")]
+    let base = std::env::var_os("HOME").map(|home| {
+        PathBuf::from(home)
+            .join("Library")
+            .join("Application Support")
+    })?;
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
+    Some(base.join(APP_DIR).join(LOG_FILE))
 }
 
 /// 追加一行带时间戳的日志；失败时静默忽略。

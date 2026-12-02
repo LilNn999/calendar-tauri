@@ -16,7 +16,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
 tauri-plugin-sql = { version = "2", features = ["sqlite"] }
 # 复用 SQL 插件的 SQLite 连接池，在单一连接中执行 v4 迁移事务。
 sqlx = { version = "0.8", default-features = false, features = ["sqlite"] }

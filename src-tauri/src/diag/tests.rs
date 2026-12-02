@@ -7,12 +7,19 @@ use super::*;
 #[test]
 fn 日志路径位于应用数据目录下的固定文件名() {
     let path = log_path();
-    if std::env::var_os("APPDATA").is_none() {
-        // 无 APPDATA 的环境（如部分 CI 容器）允许返回 None。
+    #[cfg(windows)]
+    let has_base = std::env::var_os("APPDATA").is_some();
+    #[cfg(target_os = "macos")]
+    let has_base = std::env::var_os("HOME").is_some();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let has_base =
+        std::env::var_os("XDG_CONFIG_HOME").is_some() || std::env::var_os("HOME").is_some();
+    if !has_base {
+        // 无数据目录环境变量时（如部分精简 CI 容器）允许返回 None。
         assert!(path.is_none());
         return;
     }
-    let path = path.expect("有 APPDATA 时必须给出日志路径");
+    let path = path.expect("存在应用数据目录环境变量时必须给出日志路径");
     assert!(path.ends_with(PathBuf::from(APP_DIR).join(LOG_FILE)));
     assert_eq!(path.file_name().unwrap().to_string_lossy(), LOG_FILE);
 }

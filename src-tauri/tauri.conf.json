@@ -10,6 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
+    "macOSPrivateApi": true,
     "windows": [
       {
         "label": "main",
@@ -37,8 +38,11 @@
     "shortDescription": "本地优先的日历、任务与打卡应用",
     "longDescription": "日历 · Calendar —— 集日历、任务、子任务、每日打卡、备注与统计于一体的本地桌面应用。数据全部存储在本机 SQLite，隐私优先。",
     "icon": [
-      "icons/icon.ico",
-      "icons/logo.png"
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
     ],
     "windows": {
       "nsis": {

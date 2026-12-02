@@ -48,6 +48,7 @@ pub fn ensure(app: &AppHandle) -> tauri::Result<()> {
             .build()?;
         // Tauri v2 在 Windows 上的透明窗口 bug（#10318/#8133）：
         // 初始尺寸下背景会渲染成白色，需要先缩到 0 再恢复目标尺寸触发透明生效。
+        #[cfg(windows)]
         if let Some(win) = app.get_webview_window("floating") {
             win.set_size(tauri::LogicalSize::new(0.0, 0.0))?;
             win.set_size(tauri::LogicalSize::new(320.0, 480.0))?;

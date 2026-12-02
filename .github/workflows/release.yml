@@ -1,0 +1,184 @@
+name: Release Multi-Platform
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '目标 Release 标签（留空则自动使用 package.json 的 v<version>）'
+        required: false
+        type: string
+      include_windows:
+        description: '是否同时重建并覆盖 Windows NSIS 安装包'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-22.04
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      build_windows: ${{ steps.meta.outputs.build_windows }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 解析版本号与目标 Release
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_WIN: ${{ inputs.include_windows }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            BUILD_WIN="true"
+          else
+            TAG="${INPUT_TAG:-v${VERSION}}"
+            if [ "${INPUT_WIN}" = "true" ]; then
+              BUILD_WIN="true"
+            else
+              BUILD_WIN="false"
+            fi
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "build_windows=${BUILD_WIN}" >> "$GITHUB_OUTPUT"
+
+          if ! gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release create "${TAG}" \
+              --target "${GITHUB_SHA}" \
+              --title "${TAG}" \
+              --generate-notes
+          fi
+
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            bundles: dmg
+          - platform: macos-x64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            bundles: dmg
+          - platform: linux-x64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundles: deb,appimage
+          - platform: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+
+    if: matrix.platform != 'windows-x64' || needs.prepare.outputs.build_windows == 'true'
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Linux 桌面构建依赖
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装 Rust 工具链与目标架构
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: 缓存 Rust 依赖
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: 安装前端依赖并运行测试
+        run: |
+          npm ci
+          npm test
+
+      - name: 运行 Rust 单元测试
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: 构建对应平台安装包
+        env:
+          NO_STRIP: 'true'
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: npx tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+
+      - name: 规范化文件名并上传至 Release（macOS / Linux）
+        if: matrix.os != 'windows-latest'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TARGET: ${{ matrix.target }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          STAGE="$(mktemp -d)"
+          BUNDLE_DIR="src-tauri/target/${TARGET}/release/bundle"
+
+          if [ "${PLATFORM}" = "macos-arm64" ]; then
+            SRC=$(find "${BUNDLE_DIR}/dmg" -maxdepth 1 -name '*.dmg' | head -n 1)
+            cp "${SRC}" "${STAGE}/calendar-tauri_${VERSION}_aarch64.dmg"
+            gh release upload "${TAG}" "${STAGE}/calendar-tauri_${VERSION}_aarch64.dmg#日历 ${TAG} macOS (Apple Silicon) 安装包" --clobber
+          elif [ "${PLATFORM}" = "macos-x64" ]; then
+            SRC=$(find "${BUNDLE_DIR}/dmg" -maxdepth 1 -name '*.dmg' | head -n 1)
+            cp "${SRC}" "${STAGE}/calendar-tauri_${VERSION}_x64.dmg"
+            gh release upload "${TAG}" "${STAGE}/calendar-tauri_${VERSION}_x64.dmg#日历 ${TAG} macOS (Intel) 安装包" --clobber
+          elif [ "${PLATFORM}" = "linux-x64" ]; then
+            DEB=$(find "${BUNDLE_DIR}/deb" -maxdepth 1 -name '*.deb' | head -n 1)
+            APPIMAGE=$(find "${BUNDLE_DIR}/appimage" -maxdepth 1 -name '*.AppImage' | head -n 1)
+            cp "${DEB}" "${STAGE}/calendar-tauri_${VERSION}_amd64.deb"
+            cp "${APPIMAGE}" "${STAGE}/calendar-tauri_${VERSION}_amd64.AppImage"
+            gh release upload "${TAG}" \
+              "${STAGE}/calendar-tauri_${VERSION}_amd64.deb#日历 ${TAG} Linux (Debian/Ubuntu .deb)" \
+              "${STAGE}/calendar-tauri_${VERSION}_amd64.AppImage#日历 ${TAG} Linux (通用 .AppImage)" \
+              --clobber
+          fi
+
+      - name: 规范化文件名并上传至 Release（Windows）
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bundleDir = "src-tauri/target/$env:TARGET/release/bundle/nsis"
+          $src = Get-ChildItem -Path $bundleDir -Filter '*-setup.exe' | Select-Object -First 1
+          if (-not $src) { throw "未找到 Windows NSIS 安装包" }
+          $stage = Join-Path $env:RUNNER_TEMP "calendar-tauri_$($env:VERSION)_x64-setup.exe"
+          Copy-Item -LiteralPath $src.FullName -Destination $stage -Force
+          gh release upload $env:TAG "${stage}#日历 $($env:TAG) Windows x64 安装包" --clobber
