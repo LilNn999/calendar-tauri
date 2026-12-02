@@ -603,3 +603,21 @@
 - 数据检查：`dist` 无数据库及附属文件，`bundle.resources` 未配置；NSIS 文件复制清单仅有应用主程序与条件 WebView2 安装器，不携带数据库或用户数据。
 - 源码同步：从发布分支将 `origin/main` 与 `origin/codex/release-0.12.1` 快进至发布源码提交 `61d0f69`，已通过远端引用核对；未强推或改写历史。构建记录随后继续同步，安装包按既有规则留在本地交付目录，不提交编译产物。
 - 注意事项：没有启动安装包或测试窗口，未操作正式日历应用与桌面数据库；公告验证辅助进程已关闭。受限环境首次拒绝本机调试端口连接，在正常本地环境执行相同验收脚本通过，无产品代码调整；构建保留既有动态导入、分块大小及链接器提示。
+
+## 2026-12-02 0.13.0 正式版
+
+- 时间：2026-12-02 15:32:01（北京时间，完成正式安装包交付与校验）。
+- 分支：`feat/company-hierarchy`；发布源码提交：`e7c59eedba608d95d9dfe629806019c528ded3fd`（`release: 0.13.0 新增公司层级与两级项目管理`），构建记录另行提交，并快进同步至 GitHub `main`。
+- 版本：`0.13.0`（新增公司层级功能，按规范递增次版本号；`package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`、`src/data/whatsNew.ts`、`CHANGELOG.md` 同步一致）。
+- 命令：`npm test`；`npm run build`；`cargo test --manifest-path src-tauri/Cargo.toml`；`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`；`npm run tauri build`；`node scripts/check-test-build-stale.mjs`。
+- 正式构建：成功，退出码 0，前端生产构建 5.05 秒，Cargo release 编译 3 分 22 秒，NSIS 打包成功。
+- 安装包源文件：`src-tauri/target/release/bundle/nsis/日历_0.13.0_x64-setup.exe`。
+- 已交付：`安装包/日历_0.13.0_x64-setup.exe`，2,320,895 bytes（约 2.21 MiB）。
+- SHA256：`1E42DA19C2490AA0D1CF8565380CAAEDBEC7162FB6EBE9AE7800F1C22F81A45D`；源文件与交付副本一致，Windows 文件版本与产品版本均为 `0.13.0`。
+- 测试版主程序：`src-tauri/target/release/calendar-tauri.exe`，5,421,056 bytes（约 5.17 MiB），Windows 文件版本与产品版本均为 `0.13.0`，SHA256 `E7BBC0F14AA6F8FF3E125EB3563A2C1E9B009ABA7D71544524623A0EE170A509`；`node scripts/check-test-build-stale.mjs` 输出 `0`。
+- 本次改动：新增「公司 → 项目」两级管理，支持新建/重命名公司、新建项目与编辑项目名称及所属公司；日历、任务、统计、回收箱、悬浮窗及未完成任务 PDF 导出均支持全部、公司、项目三级范围；任务归属改为按公司分组选取，聚合视图显示来源标签，打卡和每日备注继续全局共享；SQLite 升级到 v4（Rust 端复用 `tauri-plugin-sql` 连接池以 `BEGIN IMMEDIATE` 原子事务无损迁移，现有项目保留原 ID 与全部任务/完成记录并归入默认公司，同公司内项目名唯一，兼容读取历史项目选择）。
+- 公告：在 `src/data/whatsNew.ts` 新增 0.13.0 版本公告（5 条核心功能与无损迁移说明），保留全部历史版本公告。
+- 验证：前端 `npm test` 154/154 通过，Rust `cargo test` 19/19 通过，`cargo fmt --check` 通过，`npm run build` 无错误；本地测试窗口功能已由用户实机验收通过。
+- 模板校验：生成的 `installer.nsi` 对比打包前备份的 0.12.1 基线仅 3 行预期变化——`VERSION`（0.12.1 → 0.13.0）、`VERSIONWITHBUILD`（0.12.1.0 → 0.13.0.0）、`ESTIMATEDSIZE`（5279 → 5294 KiB）；其余内容完全一致，覆盖升级默认项、带版本窗口标题与 `NSIS_HOOK_PREINSTALL` 均保持。
+- 数据检查：`dist` 无 `.db`/`.sqlite`/`.sqlite3` 文件，`bundle.resources` 未配置；安装包不携带数据库或用户数据。
+- 注意事项：安装包与测试窗口均未由代理启动，正在运行的正式版进程未受影响；由用户自行双击 `安装包/日历_0.13.0_x64-setup.exe` 覆盖升级安装。
