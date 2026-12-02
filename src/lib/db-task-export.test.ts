@@ -35,6 +35,7 @@ const bundled = await build({
   write: false,
   platform: "node",
   format: "esm",
+  loader: { ".sql": "text" },
   plugins: [{
     name: "内存 SQLite 连接",
     setup(builder) {
@@ -71,6 +72,8 @@ function fingerprint(database: DatabaseSync): string {
     dump("SELECT * FROM task_occurrences ORDER BY id"),
     dump("SELECT * FROM subtask_occurrences ORDER BY id"),
     dump("SELECT * FROM settings ORDER BY key"),
+    dump("SELECT * FROM companies ORDER BY id"),
+    dump("SELECT * FROM projects ORDER BY id"),
   ].join("\n");
 }
 
@@ -85,6 +88,33 @@ for (const kind of ["SQLite", "浏览器内存"] as const) {
     return { db, database, close: () => { database.close(); delete testGlobal.__calendarExportTestDb; } };
   }
 
+  test(`${kind}：按公司导出聚合多个项目，按项目与全部导出保持独立且只读`, async () => {
+    const { db, database, close } = await makeDb();
+    try {
+      const company = await db.createCompany("业务公司");
+      const companyScope = { type: "company", companyId: company.id } as const;
+      const first = await db.createProject("同名项目", company.id);
+      const another = await db.createProject("第二项目", company.id);
+      const homonym = await db.createProject("同名项目");
+      const tasks = [];
+      for (const project of [first, another, homonym]) {
+        tasks.push(await db.createTask({ projectId: project.id, title: project.name, dueDate: dateOffset(50) }));
+      }
+      await db.setWorkspaceScope({ type: "project", projectId: homonym.id });
+      const before = database ? fingerprint(database) : null;
+      if (database) database.exec("PRAGMA query_only = ON");
+      const snapshot = await db.getTaskExportSnapshot({ includeRecurring: false, scope: companyScope });
+      assert.deepEqual(snapshot.scope, { ...companyScope, companyName: company.name });
+      assert.deepEqual(snapshot.tasks.map((task) => task.taskId), [tasks[0].id, tasks[1].id]);
+      assert.ok(snapshot.tasks.every((task) => task.companyId === company.id && task.companyName === company.name));
+      const single = await db.getTaskExportSnapshot({ includeRecurring: false, scope: { type: "project", projectId: first.id } });
+      assert.deepEqual(single.tasks.map((task) => task.taskId), [tasks[0].id]);
+      assert.equal((await db.getTaskExportSnapshot({ includeRecurring: false, scope: { type: "all" } })).tasks.length, 3);
+      assert.deepEqual(await db.getWorkspaceScope(), { type: "project", projectId: homonym.id });
+      if (database) assert.equal(fingerprint(database), before);
+    } finally { close(); }
+  });
+
   test(`${kind}：导出快照覆盖跨项目与远期任务，而当前月列表看不到远期任务`, async () => {
     const { db, close } = await makeDb();
     try {
@@ -97,7 +127,7 @@ for (const kind of ["SQLite", "浏览器内存"] as const) {
       // 当前可见月（本月 1 日到本月末）看不到 120 天后的普通任务。
       const monthStart = `${today.slice(0, 7)}-01`;
       const monthEnd = `${today.slice(0, 7)}-28`;
-      const visible = await db.listTasks(monthStart, monthEnd, null);
+      const visible = await db.listTasks(monthStart, monthEnd, { type: "all" });
       assert.equal(visible.some((task) => task.id === nextYear.id), false, "listTasks 不应包含远期任务");
 
       const snapshot = await db.getTaskExportSnapshot({ includeRecurring: false });
@@ -224,7 +254,7 @@ for (const kind of ["SQLite", "浏览器内存"] as const) {
       );
 
       // 既有读取路径会写入失败标记；导出之后的这次调用才产生副作用。
-      const beforeTasks = await db.listTasks(dateOffset(-30), dateOffset(30), null);
+      const beforeTasks = await db.listTasks(dateOffset(-30), dateOffset(30), { type: "all" });
       assert.equal(
         beforeTasks.find((task) => task.id === plain.id)!.isFailed,
         true,
@@ -294,18 +324,18 @@ for (const kind of ["SQLite", "浏览器内存"] as const) {
       await db.toggleSubtask(normal.subtasks![0].id, dateOffset(1), true);
       const recurring = await db.createTask({ projectId: work.id, title: "工作循环", dueDate: dateOffset(), recurrenceType: "daily", subtasks: ["循环步骤"] });
       await db.updateOccurrence(recurring.id, dateOffset(), { isCompleted: true });
-      await db.selectProject(1);
+      await db.setWorkspaceScope({ type: "project", projectId: 1 });
       const before = database ? fingerprint(database) : null;
       const snapshot = await db.getTaskExportSnapshot({ includeRecurring: true, projectId: work.id });
       assert.deepEqual(snapshot.tasks.map((task) => task.title).sort(), ["工作任务", "工作循环"]);
-      assert.deepEqual(snapshot.project, { id: work.id, name: "工作" });
+      assert.deepEqual(snapshot.scope, { type: "project", projectId: work.id, projectName: "工作", companyId: 1, companyName: "默认公司" });
       assert.deepEqual(snapshot.summary, { taskCount: 2, subtaskCount: 2, completedSubtaskCount: 1 });
       assert.equal(snapshot.tasks.find((task) => task.taskId === recurring.id)!.dueDate, dateOffset(1));
-      assert.equal(await db.getSelectedProjectId(), 1, "导出范围不能切换主界面项目");
+      assert.deepEqual(await db.getWorkspaceScope(), { type: "project", projectId: 1 }, "导出范围不能切换主界面项目");
       if (database) assert.equal(fingerprint(database), before, "按项目导出仍须只读");
       const all = await db.getTaskExportSnapshot({ includeRecurring: true, projectId: null });
       assert.equal(all.summary.taskCount, 3);
-      assert.equal(all.project, null);
+      assert.deepEqual(all.scope, { type: "all" });
     } finally { close(); }
   });
 
@@ -316,7 +346,7 @@ for (const kind of ["SQLite", "浏览器内存"] as const) {
       await db.createTask({ title: "别的项目任务", dueDate: dateOffset() });
       const snapshot = await db.getTaskExportSnapshot({ includeRecurring: false, projectId: empty.id });
       assert.deepEqual(snapshot.tasks, []);
-      assert.deepEqual(snapshot.project, { id: empty.id, name: "空项目" });
+      assert.deepEqual(snapshot.scope, { type: "project", projectId: empty.id, projectName: "空项目", companyId: 1, companyName: "默认公司" });
       assert.deepEqual(snapshot.summary, { taskCount: 0, subtaskCount: 0, completedSubtaskCount: 0 });
       await assert.rejects(db.getTaskExportSnapshot({ includeRecurring: false, projectId: 999 }), /项目不存在/);
     } finally { close(); }

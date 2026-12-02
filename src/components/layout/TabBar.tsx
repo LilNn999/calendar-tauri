@@ -39,21 +39,21 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
 
   return (
     <>
-      <div className="surface-header relative flex items-center h-14 pl-6 pr-5 border-b border-border-subtle backdrop-blur-xl shrink-0"
+      <div className="surface-header relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center h-14 pl-6 pr-5 border-b border-border-subtle backdrop-blur-xl shrink-0"
         style={{ boxShadow: 'var(--shadow-sm)' }}
         onMouseDown={handleTitlebarMouseDown}
         onDoubleClick={handleTitlebarDoubleClick}
       >
         {/* 左侧：应用名 */}
-        <div className="flex-1 flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-primary shadow-raised inline-block" />
-          <span className="font-skin-display text-sm font-extrabold tracking-wide select-none text-foreground">日历</span>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-primary shadow-raised inline-block" />
+          <span className="shrink-0 font-skin-display text-sm font-extrabold tracking-wide select-none text-foreground">日历</span>
           <span aria-hidden="true" className="mx-2 h-4 w-px shrink-0 bg-current opacity-25" />
           <ProjectSwitcher />
         </div>
 
         {/* 中间：Tab 导航 */}
-        <div className="control-inset absolute left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-2xl p-1"
+        <div className="control-inset flex items-center gap-1 rounded-2xl p-1"
           style={{ boxShadow: 'inset 0 1px 3px rgb(0 0 0 / 0.05)' }}>
           <TabButton
             active={activeTab === 'calendar'}
@@ -70,7 +70,7 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
         </div>
 
         {/* 右侧：日历模式 + 换肤 + 设置按钮 */}
-        <div className="flex-1 flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end gap-1">
           <button
             onClick={() => setCalendarMode(!calendarMode)}
             className={cn(

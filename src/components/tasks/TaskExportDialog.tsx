@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Download, FileText, ListChecks, Loader2, RefreshCw, X } from 'lucide-react'
+import { systemApi } from '@/api'
 import { Button } from '@/components/ui/button'
 import { useTaskStore } from '@/store/useTaskStore'
 import { useProjectStore } from '@/store/useProjectStore'
 import { isTauri } from '@/lib/db'
+import { ALL_WORKSPACE_SCOPE, scopeKey } from '@/lib/projects'
 import { renderTaskExportHtml, TASK_EXPORT_PREVIEW_TOKENS, type TaskExportPreviewAppearance } from '@/lib/task-export-document'
-import type { TaskExportSnapshot } from '@/lib/task-export-model'
-import type { ProjectScope } from '@shared/types'
+import { taskExportScopeLabel, type TaskExportSnapshot } from '@/lib/task-export-model'
+import type { WorkspaceScope } from '@shared/types'
 import { cn } from '@/lib/utils'
 
 /**
  * 未完成任务导出弹窗。
  *
  * - 预览与 PDF 共用文档排版，预览跟随皮肤，PDF 始终使用白底；
- * - 导出项目选择独立于主界面，默认当前项目，可切换为全部项目；
+ * - 导出默认使用当前工作区范围，可单独选择全部、公司或项目；
  * - 循环任务是可选内容：默认不勾选，切换后重新读取快照，旧请求结果不会覆盖新选择；
  * - 导出保存的是当前已展示的那一份快照，点击导出后不再重新查库；
  * - 浏览器开发模式禁用导出并说明需要桌面版，不伪造成功。
@@ -34,8 +36,9 @@ function defaultFileName(today: string): string {
 
 export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) {
   const fetchExportSnapshot = useTaskStore((state) => state.fetchExportSnapshot)
+  const companies = useProjectStore((state) => state.companies)
   const projects = useProjectStore((state) => state.projects)
-  const [projectId, setProjectId] = useState<ProjectScope>(() => useProjectStore.getState().selectedProjectId)
+  const [scope, setScope] = useState<WorkspaceScope>(() => useProjectStore.getState().selectedScope)
   const [includeRecurring, setIncludeRecurring] = useState(false)
   const [previewAppearance, setPreviewAppearance] = useState<TaskExportPreviewAppearance | null>(null)
   const [snapshot, setSnapshot] = useState<TaskExportSnapshot | null>(null)
@@ -47,13 +50,13 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
   const requestRef = useRef(0)
   const busy = phase === 'exporting'
 
-  const load = useCallback(async (nextIncludeRecurring: boolean, nextProjectId: ProjectScope) => {
+  const load = useCallback(async (nextIncludeRecurring: boolean, nextScope: WorkspaceScope) => {
     const request = ++requestRef.current
     setLoading(true)
     setReadError(null)
     setSnapshot(null)
     try {
-      const result = await fetchExportSnapshot({ includeRecurring: nextIncludeRecurring, projectId: nextProjectId })
+      const result = await fetchExportSnapshot({ includeRecurring: nextIncludeRecurring, scope: nextScope })
       if (request !== requestRef.current) return
       setSnapshot(result)
     } catch (error) {
@@ -65,7 +68,7 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
     }
   }, [fetchExportSnapshot])
 
-  // 每次打开默认当前项目且不包含循环任务；关闭后丢弃迟到的读取结果。
+  // 每次打开默认当前范围且不包含循环任务；关闭后丢弃迟到的读取结果。
   useEffect(() => {
     if (!open) {
       ++requestRef.current
@@ -77,12 +80,12 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
       setIncludeRecurring(false)
       return
     }
-    const initialProjectId = useProjectStore.getState().selectedProjectId
-    setProjectId(initialProjectId)
+    const initialScope = useProjectStore.getState().selectedScope
+    setScope(initialScope)
     setIncludeRecurring(false)
     setPhase('idle')
     setExportMessage(null)
-    void load(false, initialProjectId)
+    void load(false, initialScope)
   }, [open, load])
 
   // iframe 不继承父页面样式：读取当前皮肤令牌，根 class 变化时同步（含系统深浅主题）。
@@ -104,7 +107,7 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
 
   const html = useMemo(() => (snapshot ? renderTaskExportHtml(snapshot, previewAppearance ?? undefined) : ''), [snapshot, previewAppearance])
   const summary = snapshot?.summary
-  const projectLabel = projectId === null ? '全部项目' : projects.find((project) => project.id === projectId)?.name ?? '所选项目'
+  const scopeLabel = snapshot ? taskExportScopeLabel(snapshot.scope) : scope.type === 'all' ? '全部项目' : null
   const canExport = Boolean(snapshot) && !loading && !busy && (summary?.taskCount ?? 0) > 0
 
   const handleToggleRecurring = (checked: boolean) => {
@@ -114,15 +117,19 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
     setSnapshot(null)
     setPhase('idle')
     setExportMessage(null)
-    void load(checked, projectId)
+    void load(checked, scope)
   }
 
-  const handleProjectChange = (nextProjectId: ProjectScope) => {
+  const handleScopeChange = (value: string) => {
     if (busy) return
-    setProjectId(nextProjectId)
+    const [type, id] = value.split(':')
+    const nextScope: WorkspaceScope = type === 'company'
+      ? { type: 'company', companyId: Number(id) }
+      : type === 'project' ? { type: 'project', projectId: Number(id) } : ALL_WORKSPACE_SCOPE
+    setScope(nextScope)
     setPhase('idle')
     setExportMessage(null)
-    void load(includeRecurring, nextProjectId)
+    void load(includeRecurring, nextScope)
   }
 
   const handleExport = async () => {
@@ -137,7 +144,6 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
     setPhase('exporting')
     setExportMessage('正在导出…')
     try {
-      const { systemApi } = await import('@/api')
       const result = await systemApi.exportTaskPdf(request)
       if (result.status === 'cancelled') {
         // 用户取消：保留预览与选项，不提示成功也不提示错误。
@@ -161,7 +167,7 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={handleOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[6px]" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-background/65 backdrop-blur-[6px]" />
         <DialogPrimitive.Content
           className={cn(
             'task-export-dialog fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2',
@@ -204,21 +210,28 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
                   <ListChecks className="h-3.5 w-3.5 text-primary" />
                   所有未完成任务
                 </p>
-                <p className="mt-1 break-words text-[11px] text-muted-foreground">{projectLabel} · 不限日期</p>
+                <p className="mt-1 break-words text-[11px] text-muted-foreground">{scopeLabel ? `${scopeLabel} · ` : ''}不限日期</p>
               </div>
 
-              <label className="mt-3 block text-[11px] font-semibold text-muted-foreground" htmlFor="task-export-project">
-                导出项目
+              <label className="mt-3 block text-[11px] font-semibold text-muted-foreground" htmlFor="task-export-scope">
+                公司或项目
               </label>
               <select
-                id="task-export-project"
-                value={projectId ?? 'all'}
+                id="task-export-scope"
+                value={scopeKey(scope)}
                 disabled={busy}
-                onChange={(event) => handleProjectChange(event.target.value === 'all' ? null : Number(event.target.value))}
+                onChange={(event) => handleScopeChange(event.target.value)}
                 className="control-inset mt-1.5 h-9 w-full rounded-xl bg-background px-2.5 text-xs text-foreground outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
               >
                 <option value="all">全部项目</option>
-                {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                {companies.map((company) => (
+                  <optgroup key={company.id} label={company.name}>
+                    <option value={scopeKey({ type: 'company', companyId: company.id })}>{company.name}（该公司全部项目）</option>
+                    {projects.filter((project) => project.companyId === company.id).map((project) => (
+                      <option key={project.id} value={scopeKey({ type: 'project', projectId: project.id })}>↳ {project.name}</option>
+                    ))}
+                  </optgroup>
+                ))}
               </select>
 
               <div className="mt-4">
@@ -226,7 +239,7 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
                 <ul className="mt-2 flex flex-col gap-1.5 text-xs">
                   {['未完成的母任务', '全部子任务', '日期、优先级与备注'].map((label) => (
                     <li key={label} className="flex items-center gap-2">
-                      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-[4px] bg-success text-white">
+                      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-[4px] bg-success/10 text-success">
                         <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth={3}>
                           <path d="m5 12 4 4L19 6" />
                         </svg>
@@ -235,7 +248,7 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
                     </li>
                   ))}
                   <li className="flex items-center gap-2">
-                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-[4px] bg-success text-white">
+                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-[4px] bg-success/10 text-success">
                       <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth={3}>
                         <path d="m5 12 4 4L19 6" />
                       </svg>
@@ -296,7 +309,7 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
                   )}
                   <button
                     type="button"
-                    onClick={() => void load(includeRecurring, projectId)}
+                    onClick={() => void load(includeRecurring, scope)}
                     disabled={loading || busy}
                     title="重新读取任务"
                     aria-label="重新读取任务"
@@ -317,7 +330,7 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
                 {!loading && readError && (
                   <div className="flex flex-col items-center gap-2 py-10 text-xs">
                     <p className="text-destructive">{readError}</p>
-                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void load(includeRecurring, projectId)}>
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void load(includeRecurring, scope)}>
                       重试
                     </Button>
                   </div>

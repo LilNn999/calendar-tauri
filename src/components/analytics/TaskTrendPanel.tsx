@@ -3,15 +3,18 @@ import { BarChart2, CheckCircle, XCircle, Flame, ChevronDown } from 'lucide-reac
 import { analyticsApi } from '@/api'
 import type { TaskTrendStats, TimeRange } from '@shared/types'
 import { cn } from '@/lib/utils'
-import { useProjectStore } from '@/store/useProjectStore'
+import { selectScopeMembership, useProjectStore } from '@/store/useProjectStore'
 import { TaskProjectBadge } from '@/components/projects/TaskProjectField'
+import { useToast } from '@/components/ui/toast'
 
 interface TaskTrendPanelProps {
   range: TimeRange
 }
 
 export function TaskTrendPanel({ range }: TaskTrendPanelProps) {
-  const selectedProjectId = useProjectStore((state) => state.selectedProjectId)
+  const selectedScope = useProjectStore((state) => state.selectedScope)
+  const scopeMembership = useProjectStore(selectScopeMembership)
+  const { addToast } = useToast()
   const [stats, setStats] = useState<TaskTrendStats[]>([])
   const [loading, setLoading] = useState(false)
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -22,7 +25,7 @@ export function TaskTrendPanel({ range }: TaskTrendPanelProps) {
     setLoading(true)
     setStats([])
     setSelectedId(null)
-    analyticsApi.taskTrend(range, selectedProjectId)
+    analyticsApi.taskTrend(range, selectedScope)
       .then((data) => {
         if (cancelled) return
         setStats(
@@ -31,10 +34,12 @@ export function TaskTrendPanel({ range }: TaskTrendPanelProps) {
             .sort((a, b) => b.completedCount - a.completedCount)
         )
       })
-      .catch(() => { if (!cancelled) setStats([]) })
+      .catch(() => {
+        if (!cancelled) addToast({ title: '读取任务趋势失败，请重试', variant: 'destructive' })
+      })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [range, selectedProjectId])
+  }, [range, selectedScope, scopeMembership, addToast])
 
   const RANGE_LABEL: Record<TimeRange, string> = {
     week: '近7天', month: '近30天', quarter: '近90天', year: '近1年',

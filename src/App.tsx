@@ -9,15 +9,16 @@ import { IPC } from '@shared/ipc-channels'
 import { systemApi } from '@/api'
 import { useProjectStore } from '@/store/useProjectStore'
 import { useUIStore } from '@/store/useUIStore'
+import { scopeKey } from '@/lib/projects'
 
 type TabId = 'calendar' | 'analytics'
 
 export function App() {
-  const selectedProjectId = useProjectStore((state) => state.selectedProjectId)
+  const workspaceKey = useProjectStore((state) => scopeKey(state.selectedScope))
   useEffect(() => {
     useUIStore.getState().setSidebarOpen(false)
     useUIStore.getState().setDetailPopupDate(null)
-  }, [selectedProjectId])
+  }, [workspaceKey])
   const [activeTab, setActiveTab] = useState<TabId>('calendar')
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [showFullscreenBanner, setShowFullscreenBanner] = useState(false)
@@ -40,7 +41,7 @@ export function App() {
   // ESC 退出全屏
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isFullscreen) {
+      if (e.key === 'Escape' && !e.defaultPrevented && isFullscreen) {
         systemApi.toggleFullscreen()
       }
     }
@@ -64,7 +65,7 @@ export function App() {
       )}
 
       <div className="flex-1 overflow-hidden flex flex-col">
-        {activeTab === 'calendar' ? <CalendarPage key={selectedProjectId ?? 'all'} /> : <AnalyticsPage key={selectedProjectId ?? 'all'} />}
+        {activeTab === 'calendar' ? <CalendarPage key={workspaceKey} /> : <AnalyticsPage key={workspaceKey} />}
       </div>
 
       <AchievementToastListener />

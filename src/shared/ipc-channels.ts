@@ -1,8 +1,11 @@
 export const IPC = {
-  // 待办项目
+  // 公司与待办项目
+  COMPANIES_LIST: 'companies:list',
+  COMPANIES_CREATE: 'companies:create',
+  COMPANIES_RENAME: 'companies:rename',
   PROJECTS_LIST: 'projects:list',
   PROJECTS_CREATE: 'projects:create',
-  PROJECTS_RENAME: 'projects:rename',
+  PROJECTS_UPDATE: 'projects:update',
   PROJECTS_GET_SELECTION: 'projects:getSelection',
   PROJECTS_SELECT: 'projects:select',
   // 任务
@@ -23,7 +26,7 @@ export const IPC = {
   TASKS_SPLIT_FROM_DATE: 'tasks:splitFromDate',        // 修改当天及之后（截断+创建新循环任务）
   SUBTASKS_TOGGLE: 'subtasks:toggle',                  // 切换子任务当天完成状态
   SUBTASKS_UPDATE: 'subtasks:update',                  // 全量更新任务的子任务列表（增删改）
-  TASKS_EXPORT_SNAPSHOT: 'tasks:exportSnapshot',       // 全量只读导出快照（不受月份/项目筛选限制）
+  TASKS_EXPORT_SNAPSHOT: 'tasks:exportSnapshot',       // 按独立导出范围查询各月份的只读快照
 
   // 打卡定义
   CHECKINS_LIST_DEFS: 'checkins:listDefs',

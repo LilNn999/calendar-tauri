@@ -1,9 +1,9 @@
 import { format } from "date-fns";
-import { DEFAULT_PROJECT_ID, DEFAULT_PROJECT_NAME } from "@/lib/projects";
-import type { Priority, Project, Subtask, Task } from "@shared/types";
+import { taskScopeSql } from "@/lib/projects";
+import type { Company, Priority, Project, Subtask, Task } from "@shared/types";
 import type { SubtaskOccurrenceRow, TaskOccurrenceRow } from "./db";
 import type { TaskExportOptions, TaskExportRaw } from "./task-export-model";
-import { validateTaskExportOptions } from "./task-export-model";
+import { resolveTaskExportScope } from "./task-export-model";
 
 /**
  * 未完成任务导出的全量只读查询。
@@ -11,7 +11,7 @@ import { validateTaskExportOptions } from "./task-export-model";
  * 与 listTasks 的区别：
  * - 不调用 checkAndMarkFailed，导出不会写入 lastFailedCheckDate 或任何任务状态；
  * - 普通任务不限日期，按导出选项筛选项目，逾期与远期任务都在范围内；
- * - 用一条 SELECT + UNION ALL 读取任务、项目、子任务与发生记录，同一语句内数据一致，
+ * - 用一条 SELECT + UNION ALL 读取任务、公司、项目、子任务与发生记录，同一语句内数据一致，
  *   避免多语句之间被其它窗口改动造成母子状态错配；
  * - 只读取型接口，reader 仅需提供 select。
  */
@@ -28,14 +28,14 @@ export interface TaskExportSqlReader {
  *
  * 不做超长 IN 参数列表展开，也不生成多年日期实例；具体发生的选择交给纯选择器。
  */
-const EXPORT_QUERY = `
+const exportQuery = (scopeWhere: string) => `
 WITH candidates AS (
   SELECT id, projectId, title, priority, dueDate, isCompleted, isFailed, completedAt,
          notes, recurrenceType, recurrenceEnd, createdAt, updatedAt
   FROM tasks
   WHERE deletedAt IS NULL AND isCompleted = 0
     AND (recurrenceType IS NULL OR ? = 1)
-    AND (? IS NULL OR projectId = ?)
+    AND ${scopeWhere}
 ),
 template_ids AS (
   SELECT id FROM candidates WHERE recurrenceType IS NOT NULL
@@ -54,7 +54,7 @@ SELECT kind, payload FROM (
          ) AS payload
   FROM candidates
   UNION ALL
-  SELECT 2, json_object('id', id, 'name', name) FROM projects
+  SELECT 2, json_object('id', id, 'name', name, 'companyId', companyId, 'createdAt', createdAt) FROM projects
   UNION ALL
   SELECT 3,
          json_object(
@@ -79,8 +79,9 @@ SELECT kind, payload FROM (
          )
   FROM subtask_occurrences
   WHERE subtaskId IN (SELECT id FROM scope_subtasks) AND date >= ?
+  UNION ALL
+  SELECT 6, json_object('id', id, 'name', name, 'createdAt', createdAt) FROM companies
 ) ORDER BY kind`;
-// 参数依次为：是否包含循环模板、项目范围（两次）、发生记录起始日期、子任务发生起始日期。
 
 interface SqlJsonRow {
   kind: number;
@@ -140,19 +141,14 @@ export async function readTaskExportRaw(
   options: TaskExportOptions,
   capturedAt: Date,
 ): Promise<TaskExportRaw> {
-  validateTaskExportOptions(options);
+  const { where, params } = taskScopeSql(resolveTaskExportScope(options));
   const today = format(capturedAt, "yyyy-MM-dd");
   const includeRecurring = options.includeRecurring ? 1 : 0;
-  const rows = await reader.select<SqlJsonRow[]>(EXPORT_QUERY, [
-    includeRecurring,
-    options.projectId ?? null,
-    options.projectId ?? null,
-    today,
-    today,
-  ]);
+  const rows = await reader.select<SqlJsonRow[]>(exportQuery(where), [includeRecurring, ...params, today, today]);
 
   const tasks: Task[] = [];
   const projects: Project[] = [];
+  const companies: Company[] = [];
   const subtasks: Subtask[] = [];
   const occurrences: TaskOccurrenceRow[] = [];
   const subtaskOccurrences: SubtaskOccurrenceRow[] = [];
@@ -167,8 +163,9 @@ export async function readTaskExportRaw(
       case 2:
         projects.push({
           id: Number(payload.id),
+          companyId: Number(payload.companyId),
           name: String(payload.name ?? ""),
-          createdAt: "",
+          createdAt: String(payload.createdAt ?? ""),
         });
         break;
       case 3:
@@ -192,14 +189,12 @@ export async function readTaskExportRaw(
           isCompleted: toBoolean(payload.isCompleted),
         });
         break;
+      case 6:
+        companies.push({ id: Number(payload.id), name: String(payload.name ?? ""), createdAt: String(payload.createdAt ?? "") });
+        break;
       default:
         break;
     }
-  }
-
-  // 项目缺失时补上默认项目，保证选择器能给出可读的项目名而不是丢失任务。
-  if (!projects.some((project) => project.id === DEFAULT_PROJECT_ID)) {
-    projects.push({ id: DEFAULT_PROJECT_ID, name: DEFAULT_PROJECT_NAME, createdAt: "" });
   }
 
   return {
@@ -210,5 +205,6 @@ export async function readTaskExportRaw(
     capturedAt: capturedAt.toISOString(),
     today,
     projects,
+    companies,
   };
 }

@@ -1,8 +1,8 @@
 import { addDays, format, isAfter, parseISO } from "date-fns";
-import type { Priority, RecurrenceType, Project, ProjectScope } from "@shared/types";
+import type { Company, Priority, Project, RecurrenceType, WorkspaceScope } from "@shared/types";
 import type { TaskListRaw } from "./db";
 import { matchesRecurrence } from "@/lib/task-recurrence";
-import { matchesProject } from "@/lib/projects";
+import { ALL_WORKSPACE_SCOPE, isEntityId, isWorkspaceScope, projectIdsInScope } from "@/lib/projects";
 
 /**
  * 未完成任务导出的统一选择器。
@@ -13,19 +13,23 @@ import { matchesProject } from "@/lib/projects";
 
 export interface TaskExportOptions {
   includeRecurring: boolean;
-  /** 未传或 null 表示全部项目，仅影响导出，不修改主界面项目选择。 */
-  projectId?: ProjectScope;
+  scope?: WorkspaceScope;
+  /** 兼容旧调用，未传或 null 表示全部项目。 */
+  projectId?: number | null;
 }
 
 export type TaskExportRaw = TaskListRaw & {
   capturedAt: string;
   today: string;
   projects: Project[];
+  companies: Company[];
 };
 
 export interface TaskExportItem {
   key: string;
   taskId: number;
+  companyId: number | null;
+  companyName: string;
   projectId: number;
   projectName: string;
   title: string;
@@ -42,12 +46,25 @@ export interface TaskExportItem {
   }>;
 }
 
+export type TaskExportScope =
+  | { type: "all" }
+  | { type: "company"; companyId: number; companyName: string }
+  | { type: "project"; projectId: number; projectName: string; companyId: number; companyName: string };
+
+export function taskExportScopeLabel(scope: TaskExportScope): string {
+  switch (scope.type) {
+    case "all": return "全部项目";
+    case "company": return `${scope.companyName}（全部项目）`;
+    case "project": return `${scope.companyName} / ${scope.projectName}`;
+  }
+}
+
 export interface TaskExportSnapshot {
   capturedAt: string;
   today: string;
   includeRecurring: boolean;
-  /** 捕获导出范围名称，空清单也能正确显示所选项目。 */
-  project: Pick<Project, "id" | "name"> | null;
+  /** 导出时捕获范围及名称，预览与保存使用同一份快照。 */
+  scope: TaskExportScope;
   tasks: TaskExportItem[];
   summary: {
     taskCount: number;
@@ -68,13 +85,34 @@ export type TaskPdfResult =
   | { status: "cancelled" };
 
 /** SQLite、内存实现与选择器共用的导出选项校验。 */
-export function validateTaskExportOptions(options: TaskExportOptions): void {
+export function resolveTaskExportScope(options: TaskExportOptions): WorkspaceScope {
   if (typeof options.includeRecurring !== "boolean") {
     throw new Error("导出选项 includeRecurring 必须是布尔值");
   }
-  if (options.projectId != null && (!Number.isInteger(options.projectId) || options.projectId < 1)) {
+  if (options.scope !== undefined) {
+    if (!isWorkspaceScope(options.scope)) throw new Error("请选择有效的导出范围");
+    return options.scope;
+  }
+  if (options.projectId == null) return ALL_WORKSPACE_SCOPE;
+  if (!isEntityId(options.projectId)) {
     throw new Error("请选择有效的导出项目");
   }
+  return { type: "project", projectId: options.projectId };
+}
+
+function captureScope(scope: WorkspaceScope, projects: ReadonlyMap<number, Project>, companies: ReadonlyMap<number, string>): TaskExportScope {
+  if (scope.type === "all") return { type: "all" };
+  if (scope.type === "company") {
+    const companyName = companies.get(scope.companyId);
+    if (companyName === undefined) throw new Error("导出公司不存在，请重新选择");
+    return { type: "company", companyId: scope.companyId, companyName };
+  }
+  const project = projects.get(scope.projectId);
+  if (!project) throw new Error("导出项目不存在，请重新选择");
+  return {
+    type: "project", projectId: project.id, projectName: project.name, companyId: project.companyId,
+    companyName: companies.get(project.companyId) ?? `公司 #${project.companyId}`,
+  };
 }
 
 /**
@@ -152,10 +190,11 @@ export function buildTaskExportSnapshot(
   raw: TaskExportRaw,
   options: TaskExportOptions,
 ): TaskExportSnapshot {
-  validateTaskExportOptions(options);
-  const projectId = options.projectId ?? null;
-  const project = projectId === null ? null : raw.projects.find((item) => item.id === projectId);
-  if (projectId !== null && !project) throw new Error("导出项目不存在，请重新选择");
+  const selected = resolveTaskExportScope(options);
+  const projects = new Map(raw.projects.map((project) => [project.id, project]));
+  const companies = new Map(raw.companies.map((company) => [company.id, company.name]));
+  const scope = captureScope(selected, projects, companies);
+  const projectIds = projectIdsInScope(selected, raw.projects);
   const today = requireDate(raw.today, "快照日期");
   const occurrenceMap = new Map(
     raw.occurrences.map((occurrence) => [
@@ -179,12 +218,11 @@ export function buildTaskExportSnapshot(
       Boolean(occurrence.isCompleted),
     ]),
   );
-  const projectNames = new Map(raw.projects.map((project) => [project.id, project.name]));
   const createdAtById = new Map(raw.tasks.map((task) => [task.id, task.createdAt]));
 
   const items: TaskExportItem[] = [];
   for (const task of raw.tasks) {
-    if (task.deletedAt || !matchesProject(task.projectId, projectId)) continue;
+    if (task.deletedAt || (projectIds && !projectIds.has(task.projectId))) continue;
 
     let dueDate = task.dueDate;
     if (task.recurrenceType) {
@@ -225,12 +263,14 @@ export function buildTaskExportSnapshot(
       }))
       .sort((a, b) => (a.sortOrder - b.sortOrder) || (a.id - b.id));
 
+    const project = projects.get(task.projectId);
     items.push({
       key: `${task.id}:${dueDate}`,
       taskId: task.id,
       projectId: task.projectId,
-      // 项目缺失时不静默丢任务，用可读占位名表示。
-      projectName: projectNames.get(task.projectId) ?? `项目 #${task.projectId}`,
+      projectName: project?.name ?? `项目 #${task.projectId}`,
+      companyId: project?.companyId ?? null,
+      companyName: project ? companies.get(project.companyId) ?? `公司 #${project.companyId}` : "未归属公司",
       title: task.title,
       priority: task.priority,
       dueDate,
@@ -261,7 +301,7 @@ export function buildTaskExportSnapshot(
     capturedAt: raw.capturedAt,
     today: raw.today,
     includeRecurring: options.includeRecurring,
-    project: project ? { id: project.id, name: project.name } : null,
+    scope,
     tasks: items,
     summary: { taskCount: items.length, subtaskCount, completedSubtaskCount },
   };

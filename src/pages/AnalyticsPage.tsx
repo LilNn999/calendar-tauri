@@ -10,11 +10,12 @@ import { NumericTrendChart } from '@/components/analytics/NumericTrendChart'
 import { TaskTrendPanel } from '@/components/analytics/TaskTrendPanel'
 import { StreakBadge } from '@/components/streaks/StreakBadge'
 import type { CompletionStats, TrendPoint, TimeRange, StreakData } from '@shared/types'
-import { useProjectStore } from '@/store/useProjectStore'
+import { selectScopeMembership, useProjectStore } from '@/store/useProjectStore'
 import { useToast } from '@/components/ui/toast'
 
 export function AnalyticsPage() {
-  const selectedProjectId = useProjectStore((state) => state.selectedProjectId)
+  const selectedScope = useProjectStore((state) => state.selectedScope)
+  const scopeMembership = useProjectStore(selectScopeMembership)
   const { addToast } = useToast()
   const { definitions, fetchDefinitions } = useCheckinStore()
   const [range, setRange] = useState<TimeRange>('month')
@@ -23,14 +24,15 @@ export function AnalyticsPage() {
   const [streak, setStreak] = useState<StreakData | null>(null)
   const [loading, setLoading] = useState(false)
 
+  useEffect(() => { void fetchDefinitions() }, [fetchDefinitions])
+
   useEffect(() => {
     let cancelled = false
-    fetchDefinitions()
-    analyticsApi.streakSummary(selectedProjectId)
+    analyticsApi.streakSummary(selectedScope)
       .then((data) => { if (!cancelled) setStreak(data) })
       .catch(() => { if (!cancelled) addToast({ title: '读取任务连续完成数据失败，请重试', variant: 'destructive' }) })
     return () => { cancelled = true }
-  }, [fetchDefinitions, selectedProjectId, addToast])
+  }, [selectedScope, scopeMembership, addToast])
 
   useEffect(() => {
     let cancelled = false
@@ -39,7 +41,7 @@ export function AnalyticsPage() {
     const numericDefs = definitions.filter((d) => d.type === 'numeric' || d.type === 'time')
 
     Promise.all([
-      analyticsApi.completion(range, selectedProjectId),
+      analyticsApi.completion(range, selectedScope),
       ...numericDefs.map((d) =>
         analyticsApi.numericTrend(d.id, range).then((data) => ({ id: d.id, data }))
       ),
@@ -55,7 +57,7 @@ export function AnalyticsPage() {
       if (!cancelled) addToast({ title: '读取统计数据失败，请重试', variant: 'destructive' })
     }).finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [range, definitions, selectedProjectId, addToast])
+  }, [range, definitions, selectedScope, scopeMembership, addToast])
 
   const numericDefs = definitions.filter((d) => d.type === 'numeric' || d.type === 'time')
 

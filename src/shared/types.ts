@@ -1,4 +1,4 @@
-export type { Project, ProjectScope } from '@/lib/types'
+export type { Company, Project, ProjectPatch, WorkspaceScope } from '@/lib/types'
 
 // ==================== 任务 ====================
 export type Priority = 'none' | 'low' | 'medium' | 'high'

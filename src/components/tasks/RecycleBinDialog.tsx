@@ -4,13 +4,14 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { useToast } from '@/components/ui/toast'
 import { tasksApi } from '@/api'
 import { format } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { cn } from '@/lib/utils'
 import { PRIORITY_CONFIG } from '@shared/constants'
 import type { Task } from '@shared/types'
-import { useProjectStore } from '@/store/useProjectStore'
+import { selectScopeMembership, useProjectStore } from '@/store/useProjectStore'
 import { TaskProjectBadge } from '@/components/projects/TaskProjectField'
 
 interface RecycleBinDialogProps {
@@ -20,24 +21,27 @@ interface RecycleBinDialogProps {
 }
 
 export function RecycleBinDialog({ open, onOpenChange, onRestored }: RecycleBinDialogProps) {
-  const selectedProjectId = useProjectStore((state) => state.selectedProjectId)
+  const selectedScope = useProjectStore((state) => state.selectedScope)
+  const scopeMembership = useProjectStore(selectScopeMembership)
+  const { addToast } = useToast()
   const [deletedTasks, setDeletedTasks] = useState<Task[]>([])
   const [loading, setLoading] = useState(false)
   const [actionLoading, setActionLoading] = useState<number | null>(null)
-
-  const loadDeleted = async () => {
-    setLoading(true)
-    try {
-      const tasks = await tasksApi.listDeleted(selectedProjectId)
-      setDeletedTasks(tasks)
-    } finally {
-      setLoading(false)
-    }
-  }
+  const [clearing, setClearing] = useState(false)
+  const [readError, setReadError] = useState<string | null>(null)
+  const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
-    if (open) loadDeleted()
-  }, [open, selectedProjectId])
+    if (!open) return
+    let cancelled = false
+    setLoading(true)
+    setReadError(null)
+    tasksApi.listDeleted(selectedScope)
+      .then((tasks) => { if (!cancelled) setDeletedTasks(tasks) })
+      .catch(() => { if (!cancelled) setReadError('无法读取回收箱，请稍后重试') })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true }
+  }, [open, selectedScope, scopeMembership, refresh])
 
   const handleRestore = async (id: number) => {
     setActionLoading(id)
@@ -45,6 +49,8 @@ export function RecycleBinDialog({ open, onOpenChange, onRestored }: RecycleBinD
       await tasksApi.restore(id)
       setDeletedTasks((prev) => prev.filter((t) => t.id !== id))
       onRestored?.()
+    } catch {
+      addToast({ title: '恢复任务失败，请稍后重试', variant: 'destructive' })
     } finally {
       setActionLoading(null)
     }
@@ -55,18 +61,22 @@ export function RecycleBinDialog({ open, onOpenChange, onRestored }: RecycleBinD
     try {
       await tasksApi.purgeTrashed(id)
       setDeletedTasks((prev) => prev.filter((t) => t.id !== id))
+    } catch {
+      addToast({ title: '删除任务失败，请稍后重试', variant: 'destructive' })
     } finally {
       setActionLoading(null)
     }
   }
 
   const handleEmptyTrash = async () => {
-    setLoading(true)
+    setClearing(true)
     try {
-      await tasksApi.emptyTrash(selectedProjectId)
-      setDeletedTasks([])
+      await tasksApi.emptyTrash(selectedScope)
+    } catch {
+      addToast({ title: '清空回收箱失败，请稍后重试', variant: 'destructive' })
     } finally {
-      setLoading(false)
+      setRefresh((value) => value + 1)
+      setClearing(false)
     }
   }
 
@@ -88,15 +98,16 @@ export function RecycleBinDialog({ open, onOpenChange, onRestored }: RecycleBinD
           {loading && (
             <p className="text-sm text-muted-foreground text-center py-6">加载中…</p>
           )}
+          {!loading && readError && <p role="alert" className="py-6 text-center text-sm text-destructive">{readError}</p>}
 
-          {!loading && deletedTasks.length === 0 && (
+          {!loading && !readError && deletedTasks.length === 0 && (
             <div className="flex flex-col items-center gap-2 py-8 text-muted-foreground">
               <Trash2 className="h-8 w-8 opacity-30" />
               <p className="text-sm">回收箱为空</p>
             </div>
           )}
 
-          {!loading && deletedTasks.length > 0 && (
+          {!loading && !readError && deletedTasks.length > 0 && (
             <div className="flex flex-col gap-1.5 max-h-[50vh] overflow-y-auto pr-1">
               {deletedTasks.map((task) => {
                 const priorityCfg = PRIORITY_CONFIG[task.priority]
@@ -120,7 +131,7 @@ export function RecycleBinDialog({ open, onOpenChange, onRestored }: RecycleBinD
                     <TaskProjectBadge projectId={task.projectId} />
                     <div className="flex items-center gap-0.5 shrink-0">
                       <button
-                        disabled={actionLoading === task.id}
+                        disabled={clearing || actionLoading === task.id}
                         onClick={() => handleRestore(task.id)}
                         className={cn(
                           'h-6 w-6 flex items-center justify-center rounded-full transition-colors',
@@ -132,7 +143,7 @@ export function RecycleBinDialog({ open, onOpenChange, onRestored }: RecycleBinD
                         <RotateCcw className="h-3 w-3" />
                       </button>
                       <button
-                        disabled={actionLoading === task.id}
+                        disabled={clearing || actionLoading === task.id}
                         onClick={() => handlePurge(task.id)}
                         className={cn(
                           'h-6 w-6 flex items-center justify-center rounded-full transition-colors',
@@ -151,7 +162,7 @@ export function RecycleBinDialog({ open, onOpenChange, onRestored }: RecycleBinD
           )}
         </div>
 
-        {deletedTasks.length > 0 && !loading && (
+        {deletedTasks.length > 0 && !loading && !readError && (
           <div className="px-6 pb-4 flex items-center gap-2 text-[11px] text-muted-foreground border-t pt-3">
             <AlertTriangle className="h-3 w-3 shrink-0" />
             <span>彻底删除后无法恢复</span>
@@ -160,9 +171,9 @@ export function RecycleBinDialog({ open, onOpenChange, onRestored }: RecycleBinD
               size="sm"
               className="ml-auto h-6 text-[11px] text-destructive hover:text-destructive px-2"
               onClick={handleEmptyTrash}
-              disabled={loading}
+              disabled={clearing || actionLoading !== null}
             >
-              清空当前范围
+              {clearing ? '正在清空…' : '清空当前范围'}
             </Button>
           </div>
         )}

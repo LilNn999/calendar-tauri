@@ -39,3 +39,33 @@ export async function migrateProjects(db: MigrationDatabase): Promise<void> {
     throw new Error('项目数据升级失败，请关闭日历后重新打开')
   }
 }
+
+/** v4：原生窗口在同一 SQLite 连接中加写锁，内存 SQLite 测试执行同一份迁移 SQL。 */
+export async function migrateCompanies(
+  db: MigrationDatabase,
+  scripts: { rebuild: string; finalize: string },
+  migrateNative?: () => Promise<void>,
+): Promise<void> {
+  try {
+    if (migrateNative) {
+      await migrateNative()
+      return
+    }
+    await db.execute('BEGIN IMMEDIATE')
+    try {
+      const [version] = await db.select<{ user_version: number }[]>('PRAGMA user_version')
+      if (version.user_version < 4) {
+        const columns = await db.select<{ name: string }[]>('PRAGMA table_info(projects)')
+        if (!columns.some((column) => column.name === 'companyId')) await db.execute(scripts.rebuild)
+        await db.execute(scripts.finalize)
+      }
+      await db.execute('COMMIT')
+    } catch (error) {
+      await db.execute('ROLLBACK')
+      throw error
+    }
+  } catch (error) {
+    console.error('公司数据升级失败:', error)
+    throw new Error('公司数据升级失败，请关闭日历后重新打开')
+  }
+}

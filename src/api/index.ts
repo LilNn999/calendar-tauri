@@ -3,7 +3,7 @@ import type {
   Task, CreateTaskPayload, UpdateTaskPayload, SubtaskPatchItem,
   CheckinDefinition, CheckinEntry, CreateCheckinDefPayload, UpsertCheckinEntryPayload,
   DailyNote, CompletionStats, TrendPoint, StreakData, WidgetPrefs, TimeRange,
-  Project, ProjectScope,
+  Company, Project, ProjectPatch, WorkspaceScope,
 } from '@shared/types'
 import type {
   TaskExportOptions, TaskExportSnapshot, TaskPdfRequest, TaskPdfResult,
@@ -14,18 +14,22 @@ function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
   return window.electronAPI.invoke(channel as never, ...args) as Promise<T>
 }
 
-// ==================== 任务 API ====================
+// ==================== 工作区 API ====================
 export const projectsApi = {
+  listCompanies: () => invoke<Company[]>(IPC.COMPANIES_LIST),
+  createCompany: (name: string) => invoke<Company>(IPC.COMPANIES_CREATE, name),
+  renameCompany: (id: number, name: string) => invoke<Company>(IPC.COMPANIES_RENAME, id, name),
   list: () => invoke<Project[]>(IPC.PROJECTS_LIST),
-  create: (name: string) => invoke<Project>(IPC.PROJECTS_CREATE, name),
-  rename: (id: number, name: string) => invoke<Project>(IPC.PROJECTS_RENAME, id, name),
-  getSelection: () => invoke<ProjectScope>(IPC.PROJECTS_GET_SELECTION),
-  select: (projectId: ProjectScope) => invoke<void>(IPC.PROJECTS_SELECT, projectId),
+  create: (name: string, companyId: number) => invoke<Project>(IPC.PROJECTS_CREATE, name, companyId),
+  update: (id: number, patch: ProjectPatch) => invoke<Project>(IPC.PROJECTS_UPDATE, id, patch),
+  getSelection: () => invoke<WorkspaceScope>(IPC.PROJECTS_GET_SELECTION),
+  select: (scope: WorkspaceScope) => invoke<void>(IPC.PROJECTS_SELECT, scope),
 }
 
+// ==================== 任务 API ====================
 export const tasksApi = {
-  list: (start: string, end: string, projectId?: ProjectScope) =>
-    invoke<Task[]>(IPC.TASKS_LIST, { start, end, projectId }),
+  list: (start: string, end: string, scope?: WorkspaceScope) =>
+    invoke<Task[]>(IPC.TASKS_LIST, { start, end, scope }),
   create: (payload: CreateTaskPayload) =>
     invoke<Task>(IPC.TASKS_CREATE, payload),
   update: (id: number, patch: UpdateTaskPayload) =>
@@ -48,10 +52,10 @@ export const tasksApi = {
     invoke<void>(IPC.SUBTASKS_TOGGLE, subtaskId, date, isCompleted),
   updateSubtasks: (taskId: number, items: { id?: number; title: string }[]) =>
     invoke<void>(IPC.SUBTASKS_UPDATE, taskId, items),
-  listDeleted: (projectId?: ProjectScope) => invoke<Task[]>(IPC.TASKS_LIST_DELETED, projectId),
+  listDeleted: (scope?: WorkspaceScope) => invoke<Task[]>(IPC.TASKS_LIST_DELETED, scope),
   restore: (id: number) => invoke<Task>(IPC.TASKS_RESTORE, id),
   purgeTrashed: (id: number) => invoke<void>(IPC.TASKS_PURGE_TRASHED, id),
-  emptyTrash: (projectId?: ProjectScope) => invoke<void>(IPC.TASKS_EMPTY_TRASH, projectId),
+  emptyTrash: (scope?: WorkspaceScope) => invoke<void>(IPC.TASKS_EMPTY_TRASH, scope),
   /** 全量只读导出快照；参数固定为一个 options 对象。 */
   exportSnapshot: (options: TaskExportOptions) =>
     invoke<TaskExportSnapshot>(IPC.TASKS_EXPORT_SNAPSHOT, options),
@@ -87,14 +91,14 @@ export const notesApi = {
 
 // ==================== 统计 API ====================
 export const analyticsApi = {
-  completion: (range: TimeRange, projectId?: ProjectScope) =>
-    invoke<CompletionStats>(IPC.ANALYTICS_COMPLETION, range, projectId),
+  completion: (range: TimeRange, scope?: WorkspaceScope) =>
+    invoke<CompletionStats>(IPC.ANALYTICS_COMPLETION, range, scope),
   numericTrend: (defId: number, range: TimeRange) =>
     invoke<TrendPoint[]>(IPC.ANALYTICS_NUMERIC_TREND, defId, range),
-  streakSummary: (projectId?: ProjectScope) =>
-    invoke<StreakData>(IPC.ANALYTICS_STREAK_SUMMARY, projectId),
-  taskTrend: (range: TimeRange, projectId?: ProjectScope) =>
-    invoke<import('@shared/types').TaskTrendStats[]>(IPC.ANALYTICS_TASK_TREND, range, projectId),
+  streakSummary: (scope?: WorkspaceScope) =>
+    invoke<StreakData>(IPC.ANALYTICS_STREAK_SUMMARY, scope),
+  taskTrend: (range: TimeRange, scope?: WorkspaceScope) =>
+    invoke<import('@shared/types').TaskTrendStats[]>(IPC.ANALYTICS_TASK_TREND, range, scope),
 }
 
 // ==================== 成就 API ====================

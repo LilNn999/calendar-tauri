@@ -1,6 +1,7 @@
 mod commands;
 mod diag;
 mod floating;
+mod project_migration;
 mod task_export;
 mod tray;
 
@@ -65,6 +66,7 @@ pub fn run() {
             commands::set_floating_always_on_top,
             commands::quit_app,
             commands::is_test_mode,
+            project_migration::migrate_companies,
             task_export::export_task_pdf,
         ])
         .setup(move |app| {

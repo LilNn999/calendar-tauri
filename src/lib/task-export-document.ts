@@ -1,7 +1,7 @@
 import { format, parseISO } from "date-fns";
 // 文档样式随 HTML 一起内联，避免外部资源路径与打印时的样式缺失。
 import documentCss from "@/styles/task-export-document.css?inline";
-import type { TaskExportItem, TaskExportSnapshot } from "./task-export-model";
+import { taskExportScopeLabel, type TaskExportItem, type TaskExportSnapshot } from "./task-export-model";
 
 /** 只把预览需要的皮肤令牌传入隔离 iframe，PDF 使用文档自己的浅色令牌。 */
 export const TASK_EXPORT_PREVIEW_TOKENS = [
@@ -118,7 +118,7 @@ function renderTask(item: TaskExportItem, index: number): string {
     + priority
     + `</div>`
     + `<div class="paper-task-meta">`
-    + `<span class="paper-project">${FOLDER_ICON}${escapeHtml(item.projectName)}</span>`
+    + `<span class="paper-project">${FOLDER_ICON}${escapeHtml(`${item.companyName} / ${item.projectName}`)}</span>`
     + `<span>未完成</span>`
     + recurrence
     + progress
@@ -163,9 +163,8 @@ function renderGroups(tasks: TaskExportItem[], today: string): string {
  * 返回内容可直接作为 iframe 的 srcDoc，也可直接交给原生打印适配器。
  */
 export function renderTaskExportHtml(snapshot: TaskExportSnapshot, preview?: TaskExportPreviewAppearance): string {
-  const { summary, today } = snapshot;
-  const scope = snapshot.project?.name ?? "全部项目";
-  const scopeNote = `${scope} · 不限日期 · ${snapshot.includeRecurring
+  const { summary, today, scope } = snapshot;
+  const scopeNote = `${taskExportScopeLabel(scope)} · 不限日期 · ${snapshot.includeRecurring
     ? "含循环任务（每条仅最近一次待完成）"
     : "不含循环任务"}`;
   const previewVariables = preview ? TASK_EXPORT_PREVIEW_TOKENS.map((token) => {

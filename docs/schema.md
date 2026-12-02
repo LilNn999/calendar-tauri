@@ -28,19 +28,30 @@
 
 `tasks_project_insert` / `tasks_project_update` 触发器校验项目存在；使用触发器而不在新增列声明 REFERENCES，兼容启用外键且已有数据的 SQLite 旧库，避免重建任务表。
 
-## projects — 待办项目（v3 新增）
+## companies — 公司（v4 新增）
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| id | INTEGER PK AUTOINCREMENT | 主键，默认公司固定为 1 |
+| name | TEXT NOT NULL COLLATE NOCASE UNIQUE | 公司名全局唯一，初始名称为「默认公司」，可以重命名 |
+| createdAt | TEXT NOT NULL | 创建时间 |
+
+公司名和项目名均去除首尾空白，接受 1–40 个字。大小写比较采用 SQLite `NOCASE`，浏览器内存模式沿用相同规则。
+
+## projects — 待办项目（v3 新增，v4 增加公司归属）
 
 | 列 | 类型 | 说明 |
 | --- | --- | --- |
 | id | INTEGER PK AUTOINCREMENT | 主键，默认项目固定为 1 |
-| name | TEXT NOT NULL COLLATE NOCASE UNIQUE | 项目名称，界面限制 1–40 个字，去除首尾空白、不允许同名 |
+| companyId | INTEGER NOT NULL DEFAULT 1 | 所属公司，关联 companies(id) |
+| name | TEXT NOT NULL | 项目名称，同一公司内唯一 |
 | createdAt | TEXT NOT NULL | 创建时间 |
 
-普通任务、循环任务与回收箱按 `tasks.projectId` 隔离；子任务及每日完成记录通过所属任务归入同一项目。循环任务单日拆分与后续拆分默认继承原项目，也可在编辑时指定目标项目。打卡定义、打卡记录和每日备注继续共享。
+唯一约束为 `UNIQUE(companyId, name COLLATE NOCASE)`，不同公司可以使用相同的项目名称。`idx_projects_companyId` 索引支持按公司查找项目。`projects_company_insert` / `projects_company_update` 触发器校验新归属的公司存在。
 
-项目重命名只更新 `projects.name`，保留 `id`、`createdAt`、任务归属及所有完成记录；默认项目也允许改名。名称沿用创建时的非空、最多 40 字与不允许同名规则，改名后通过 `push:projectsChanged` 同步主窗口及悬浮窗。此次仅增加改名操作，表结构与 `user_version = 3` 保持不变。
+编辑项目可同时保存名称和所属公司。项目主键与创建时间保留，现有任务、子任务和完成记录仍归属原项目。循环任务拆分默认继承原项目，编辑时可指定目标项目。
 
-查看全部项目时查询不限制 `projectId`；新建任务必须归属于一个具体项目，全部视图中默认预选默认项目，可在表单修改。项目创建与任务归属使用同一 SQLite 数据库，不新增数据库文件。
+日历、任务统计和回收箱支持全部项目、公司下所有项目及单个项目。聚合范围通过 `projects.companyId` 查找任务归属。打卡定义、打卡记录和每日备注在各范围共享。新建任务始终归入具体项目，优先选择当前项目或公司内首个项目，其余情况选择默认项目或首个可用项目。
 
 ## task_occurrences — 重复任务每日状态
 
@@ -143,10 +154,14 @@
 
 常用键：`theme`（light/dark/system）、`widgetPrefs`（悬浮窗位置/尺寸/置顶/透明度，JSON）、`lastFailedCheckDate`（过期失败标记日期）。
 
-`selectedProjectId`：当前项目主键，JSON `null` 表示全部项目；默认值为 `1`。主窗口与悬浮窗通过 `push:projectsChanged` 同步项目列表和选择。
+`selectedWorkspaceScope` 保存 JSON 对象。`{"type":"all"}` 表示全部项目，`{"type":"company","companyId":2}` 表示公司下所有项目，`{"type":"project","projectId":1}` 表示单个项目。
+
+新键缺失时读取历史 `selectedProjectId`，其中 JSON `null` 映射到全部项目，有效项目主键映射到单个项目。范围失效或旧值无效时使用默认项目，默认项目缺失时选择首个可用项目，空项目列表回退到全部项目。公司或项目新增、编辑以及范围切换后通过 `push:projectsChanged` 同步主窗口和悬浮窗。
 
 ## 迁移约定
 
-- 版本号存于 `PRAGMA user_version`，当前版本 `3`（v2 新增打卡 `skipDates`；v3 新增项目及任务归属）。
+- 版本号存于 `PRAGMA user_version`，当前版本为 `4`。v2 新增打卡 `skipDates`，v3 新增项目及任务归属，v4 新增公司及项目的公司归属。
+- v4 获取 SQLite 写锁后检查版本及 `PRAGMA table_info(projects)`。缺少 `companyId` 时在同一事务内重建项目表，保留旧项目主键、名称、创建时间和自增上界，旧项目归入默认公司。事务同时创建默认公司、索引及公司归属触发器，恢复任务项目触发器并提交版本号。
 - 每次结构变更：在 `SqliteDb.migrate()` 中递增版本并追加建表/改表 SQL。
 - 已发布的迁移不可修改，只能追加。
+- 由主窗口为尚无任务、打卡、备注或自定义公司与项目的测试库一次性写入示例。已有数据或种子标记的测试库保留其数据。正式库仅执行结构迁移。

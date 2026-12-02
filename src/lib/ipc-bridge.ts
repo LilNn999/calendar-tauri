@@ -5,7 +5,7 @@
 import { getDb, initDb, isTauri } from "@/lib/db";
 import { VERSION_NOTES } from "@/data/whatsNew";
 import { IPC, type IpcChannel } from "@shared/ipc-channels";
-import type { WidgetPrefs, ProjectScope } from "@shared/types";
+import type { ProjectPatch, WidgetPrefs, WorkspaceScope } from "@shared/types";
 import type { TaskExportOptions, TaskPdfRequest, TaskPdfResult } from "@/lib/task-export-model";
 import { invoke as invokeCore } from "@tauri-apps/api/core";
 
@@ -97,7 +97,7 @@ function notifyProjectsChanged(): void {
       const target = getCurrentWindow().label === 'floating' ? 'main' : 'floating';
       await emitTo(target, IPC.PUSH_PROJECTS_CHANGED);
     })
-    .catch((error) => console.error('同步项目失败:', error));
+    .catch((error) => console.error('同步公司与项目失败:', error));
 }
 
 // 完成任务后检测成就解锁并推送
@@ -130,28 +130,40 @@ async function applyZoom(): Promise<void> {
 async function invoke(channel: IpcChannel, ...args: unknown[]): Promise<unknown> {
   const db = await initDb();
   switch (channel) {
+    case IPC.COMPANIES_LIST:
+      return db.listCompanies();
+    case IPC.COMPANIES_CREATE: {
+      const company = await db.createCompany(args[0] as string);
+      notifyProjectsChanged();
+      return company;
+    }
+    case IPC.COMPANIES_RENAME: {
+      const company = await db.renameCompany(args[0] as number, args[1] as string);
+      notifyProjectsChanged();
+      return company;
+    }
     case IPC.PROJECTS_LIST:
       return db.listProjects();
     case IPC.PROJECTS_CREATE: {
-      const project = await db.createProject(args[0] as string);
+      const project = await db.createProject(args[0] as string, args[1] as number | undefined);
       notifyProjectsChanged();
       return project;
     }
     case IPC.PROJECTS_GET_SELECTION:
-      return db.getSelectedProjectId();
-    case IPC.PROJECTS_RENAME: {
-      const project = await db.renameProject(args[0] as number, args[1] as string);
+      return db.getWorkspaceScope();
+    case IPC.PROJECTS_UPDATE: {
+      const project = await db.updateProject(args[0] as number, args[1] as ProjectPatch);
       notifyProjectsChanged();
       return project;
     }
     case IPC.PROJECTS_SELECT:
-      await db.selectProject(args[0] as ProjectScope);
+      await db.setWorkspaceScope(args[0] as WorkspaceScope);
       notifyProjectsChanged();
       return;
     // ---------- 任务 ----------
     case IPC.TASKS_LIST: {
-      const range = (args[0] ?? {}) as { start?: string; end?: string; projectId?: ProjectScope };
-      return db.listTasks(range.start ?? "", range.end ?? "", range.projectId);
+      const range = (args[0] ?? {}) as { start?: string; end?: string; scope?: WorkspaceScope };
+      return db.listTasks(range.start ?? "", range.end ?? "", range.scope);
     }
     case IPC.TASKS_CREATE: {
       const task = await db.createTask(args[0] as never);
@@ -212,7 +224,7 @@ async function invoke(channel: IpcChannel, ...args: unknown[]): Promise<unknown>
       notifyDataChanged();
       return;
     case IPC.TASKS_LIST_DELETED:
-      return db.listDeleted(args[0] as ProjectScope | undefined);
+      return db.listDeleted(args[0] as WorkspaceScope | undefined);
     case IPC.TASKS_RESTORE:
       {
         const task = await db.restore(args[0] as number);
@@ -223,7 +235,7 @@ async function invoke(channel: IpcChannel, ...args: unknown[]): Promise<unknown>
       await db.purgeTrashed(args[0] as number);
       return;
     case IPC.TASKS_EMPTY_TRASH:
-      await db.emptyTrash(args[0] as ProjectScope | undefined);
+      await db.emptyTrash(args[0] as WorkspaceScope | undefined);
       return;
     case IPC.TASKS_EXPORT_SNAPSHOT: {
       // 只读快照：不触发数据变更通知，也不影响当前项目选择与已完成状态。
@@ -269,13 +281,13 @@ async function invoke(channel: IpcChannel, ...args: unknown[]): Promise<unknown>
 
     // ---------- 统计分析 ----------
     case IPC.ANALYTICS_COMPLETION:
-      return db.completion(args[0] as never, args[1] as ProjectScope | undefined);
+      return db.completion(args[0] as never, args[1] as WorkspaceScope | undefined);
     case IPC.ANALYTICS_NUMERIC_TREND:
       return db.numericTrend(args[0] as number, args[1] as never);
     case IPC.ANALYTICS_STREAK_SUMMARY:
-      return db.streakSummary(args[0] as ProjectScope | undefined);
+      return db.streakSummary(args[0] as WorkspaceScope | undefined);
     case IPC.ANALYTICS_TASK_TREND:
-      return db.taskTrend(args[0] as never, args[1] as ProjectScope | undefined);
+      return db.taskTrend(args[0] as never, args[1] as WorkspaceScope | undefined);
 
     // ---------- 成就 ----------
     case IPC.ACHIEVEMENTS_LIST:
@@ -448,7 +460,11 @@ function install(): void {
 // ==================== 初始化 ====================
 export async function initBridge(): Promise<void> {
   install();
-  await initDb();
+  await initDb(() => {
+    // 悬浮窗先初始化时，主窗口写入示例后同步项目列表和任务。
+    notifyProjectsChanged();
+    notifyDataChanged();
+  });
   if (isTauri) {
     const { listen } = await import("@tauri-apps/api/event");
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
@@ -461,10 +477,9 @@ export async function initBridge(): Promise<void> {
       IPC.PUSH_THEME_CHANGED,
       IPC.PUSH_SKIN_CHANGED,
     ];
-    for (const c of channels) {
-      // 与源项目一致：只接收发往本窗口的事件（对应 Electron 的定向 webContents.send），避免收到自己发出的刷新信号
-      void listen(c, (e) => emitLocal(c, e.payload), { target: selfLabel }).catch(() => {});
-    }
+    // 注册完成后再读工作区快照，避免另一窗口在初始化期间发来的通知丢失。
+    await Promise.all(channels.map((channel) =>
+      listen(channel, (event) => emitLocal(channel, event.payload), { target: selfLabel }).catch(() => {})));
     // 监听窗口全屏状态变化（系统级触发）
     try {
       const { getCurrentWindow } = await import("@tauri-apps/api/window");

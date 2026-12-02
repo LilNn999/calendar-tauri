@@ -12,6 +12,8 @@ import { useTaskStore } from '@/store/useTaskStore'
 import { useCheckinStore } from '@/store/useCheckinStore'
 import { useUIStore } from '@/store/useUIStore'
 import { useNotesStore } from '@/store/useNotesStore'
+import { selectScopeMembership, useProjectStore } from '@/store/useProjectStore'
+import { useToast } from '@/components/ui/toast'
 import { IPC } from '@shared/ipc-channels'
 import { fireConfetti } from '@/lib/confetti'
 import type { Task } from '@shared/types'
@@ -22,6 +24,8 @@ export function CalendarPage() {
   const { fetchDefinitions, fetchEntries, definitions } = useCheckinStore()
   const { detailPopupDate, setDetailPopupDate, calendarMode } = useUIStore()
   const { fetchNotesForRange } = useNotesStore()
+  const scopeMembership = useProjectStore(selectScopeMembership)
+  const { addToast } = useToast()
   const [editTask, setEditTask] = useState<Task | null>(null)
   const [editOccurrenceDate, setEditOccurrenceDate] = useState<string | undefined>(undefined)
   const [editCheckinDefId, setEditCheckinDefId] = useState<number | null>(null)
@@ -42,8 +46,8 @@ export function CalendarPage() {
 
   const { currentDate, viewMode: vm } = useCalendarStore()
   useEffect(() => {
-    loadData()
-  }, [currentDate, vm, loadData])
+    void loadData().catch(() => addToast({ title: '读取日历数据失败，请重试', variant: 'destructive' }))
+  }, [currentDate, vm, scopeMembership, loadData, addToast])
 
   useEffect(() => {
     const unsubFailed = window.electronAPI.on(IPC.PUSH_TASKS_FAILED, () => loadData())

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import type { TaskExportSnapshot } from "./task-export-model.ts";
+import type { TaskExportOptions, TaskExportSnapshot } from "./task-export-model.ts";
 import { makeRaw, type Seed } from "./task-export-model.test.ts";
 
 /**
@@ -32,18 +32,23 @@ const renderer = await import(
   renderTaskExportHtml: (snapshot: TaskExportSnapshot, preview?: { colorScheme: "light" | "dark"; variables: Record<string, string> }) => string;
   buildTaskExportSnapshot: (
     raw: ReturnType<typeof makeRaw>,
-    options: { includeRecurring: boolean; projectId?: number | null },
+    options: TaskExportOptions,
   ) => TaskExportSnapshot;
 };
 const { renderTaskExportHtml, buildTaskExportSnapshot } = renderer;
 
-test("指定项目的文档范围使用快照项目名并转义", () => {
+test("文档显示全部、公司和项目范围，名称及任务来源均安全转义", () => {
   const raw = makeRaw({ tasks: [{ id: 1, title: "项目任务", projectId: 2, dueDate: "2026-10-14" }] });
   raw.projects = raw.projects.map((project) => project.id === 2 ? { ...project, name: "工作 <&>" } : project);
+  raw.companies = raw.companies.map((company) => company.id === 2 ? { ...company, name: "公司 <&>" } : company);
   const snapshot = buildTaskExportSnapshot(raw, { includeRecurring: false, projectId: 2 });
   const body = bodyOf(renderTaskExportHtml(snapshot));
-  assert.match(body, /范围：工作 &lt;&amp;&gt; · 不限日期/);
-  assert.doesNotMatch(body, /范围：全部项目/);
+  assert.match(body, /范围：公司 &lt;&amp;&gt; \/ 工作 &lt;&amp;&gt; · 不限日期/);
+  assert.match(body, /class="paper-project">[^]*?公司 &lt;&amp;&gt; \/ 工作 &lt;&amp;&gt;<\/span>/);
+  const company = buildTaskExportSnapshot(raw, { includeRecurring: false, scope: { type: "company", companyId: 2 } });
+  assert.match(bodyOf(renderTaskExportHtml(company)), /范围：公司 &lt;&amp;&gt;（全部项目） · 不限日期/);
+  const all = buildTaskExportSnapshot(raw, { includeRecurring: false, scope: { type: "all" } });
+  assert.match(bodyOf(renderTaskExportHtml(all)), /范围：全部项目 · 不限日期/);
 });
 
 test("皮肤预览注入当前颜色但正文与白底 PDF 完全相同", () => {

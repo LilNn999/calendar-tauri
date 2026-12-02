@@ -1,81 +1,137 @@
 import { create } from 'zustand'
 import { projectsApi } from '@/api'
-import { DEFAULT_PROJECT_ID } from '@/lib/projects'
+import { DEFAULT_WORKSPACE_SCOPE, isSameScope, scopeMembershipKey } from '@/lib/projects'
 import { IPC } from '@shared/ipc-channels'
-import type { Project, ProjectScope } from '@shared/types'
+import type { Company, Project, ProjectPatch, WorkspaceScope } from '@shared/types'
 
 interface ProjectState {
+  companies: Company[]
   projects: Project[]
-  selectedProjectId: ProjectScope
+  selectedScope: WorkspaceScope
   switching: boolean
   error: string | null
   initialize: () => Promise<void>
   refresh: () => Promise<void>
-  selectProject: (projectId: ProjectScope) => Promise<void>
-  createProject: (name: string) => Promise<Project>
-  renameProject: (id: number, name: string) => Promise<Project>
+  selectScope: (scope: WorkspaceScope) => Promise<void>
+  createCompany: (name: string) => Promise<Company>
+  renameCompany: (id: number, name: string) => Promise<Company>
+  createProject: (name: string, companyId: number) => Promise<Project>
+  updateProject: (id: number, patch: ProjectPatch) => Promise<Project>
 }
 
+export const selectScopeMembership = (state: ProjectState) => scopeMembershipKey(state.selectedScope, state.projects)
+
 let refreshRequest = 0
-let projectListRevision = 0
+let listRevision = 0
+let appliedRefreshRevision = 0
+let selectionRevision = 0
+let refreshAfterSelection = false
 let initialized = false
 
+function upsert<T extends { id: number }>(items: T[], saved: T): T[] {
+  return [...items.filter((item) => item.id !== saved.id), saved].sort((a, b) => a.id - b.id)
+}
+
+async function saveItem<T>(write: () => Promise<T>, apply: (item: T) => void): Promise<T> {
+  const observedRefresh = appliedRefreshRevision
+  const observedWrite = listRevision
+  const saved = await write()
+  const listChanged = observedRefresh !== appliedRefreshRevision || observedWrite !== listRevision
+  ++listRevision
+  if (!listChanged) {
+    apply(saved)
+  } else {
+    // 写入响应期间接收过新的列表，重新读取以免用旧响应覆盖另一窗口的新值。
+    await useProjectStore.getState().refresh().catch(() => {})
+  }
+  return saved
+}
+
 export const useProjectStore = create<ProjectState>((set, get) => ({
+  companies: [],
   projects: [],
-  selectedProjectId: DEFAULT_PROJECT_ID,
+  selectedScope: DEFAULT_WORKSPACE_SCOPE,
   switching: false,
   error: null,
 
   refresh: async () => {
     const request = ++refreshRequest
-    const revision = projectListRevision
+    const revision = listRevision
+    const selection = selectionRevision
+    if (get().switching) refreshAfterSelection = true
     try {
-      const [projects, selectedProjectId] = await Promise.all([projectsApi.list(), projectsApi.getSelection()])
-      if (request === refreshRequest) {
-        // 本地新建/改名已保存时，保留新列表；仍同步另一窗口的最新项目选择。
-        set({ projects: revision === projectListRevision ? projects : get().projects, selectedProjectId, error: null })
+      const [companies, projects, scope] = await Promise.all([
+        projectsApi.listCompanies(), projectsApi.list(), projectsApi.getSelection(),
+      ])
+      if (request !== refreshRequest) return
+      if (revision !== listRevision) {
+        // 本次读取期间有本地写入，重读两张表以合并其他窗口的变化。
+        await get().refresh()
+        return
       }
+      ++appliedRefreshRevision
+      set((state) => ({
+        companies,
+        projects,
+        selectedScope: !state.switching && selection === selectionRevision && !isSameScope(state.selectedScope, scope)
+          ? scope : state.selectedScope,
+        error: null,
+      }))
     } catch (error) {
-      if (request === refreshRequest) set({ error: error instanceof Error ? error.message : '读取项目失败，请重试' })
+      if (request === refreshRequest) set({ error: error instanceof Error ? error.message : '读取公司与项目失败，请重试' })
       throw error
     }
   },
 
   initialize: async () => {
-    await get().refresh()
     if (!initialized) {
       window.electronAPI.on(IPC.PUSH_PROJECTS_CHANGED, () => { void get().refresh().catch(() => {}) })
       initialized = true
     }
+    await get().refresh()
   },
 
-  selectProject: async (projectId) => {
-    if (get().switching) return
-    ++refreshRequest
+  selectScope: async (scope) => {
+    if (get().switching || isSameScope(get().selectedScope, scope)) return
+    ++selectionRevision
     set({ switching: true, error: null })
     try {
-      await projectsApi.select(projectId)
-      set({ selectedProjectId: projectId })
+      await projectsApi.select(scope)
+      set({ selectedScope: scope })
     } catch (error) {
-      set({ error: error instanceof Error ? error.message : '切换项目失败，请重试' })
+      set({ error: error instanceof Error ? error.message : '切换工作区失败，请重试' })
       throw error
     } finally {
+      ++selectionRevision
       set({ switching: false })
+      if (refreshAfterSelection) {
+        refreshAfterSelection = false
+        void get().refresh().catch(() => {})
+      }
     }
   },
 
-  createProject: async (name) => {
-    const project = await projectsApi.create(name)
-    ++projectListRevision
-    set((state) => ({ projects: [...state.projects.filter((item) => item.id !== project.id), project] }))
-    await get().selectProject(project.id)
+  createCompany: async (name) => {
+    const company = await saveItem(() => projectsApi.createCompany(name), (saved) => {
+      set((state) => ({ companies: upsert(state.companies, saved), error: null }))
+    })
+    await get().selectScope({ type: 'company', companyId: company.id }).catch(() => {})
+    return company
+  },
+
+  renameCompany: (id, name) => saveItem(() => projectsApi.renameCompany(id, name), (company) => {
+    set((state) => ({ companies: upsert(state.companies, company), error: null }))
+  }),
+
+  createProject: async (name, companyId) => {
+    const project = await saveItem(() => projectsApi.create(name, companyId), (saved) => {
+      set((state) => ({ projects: upsert(state.projects, saved), error: null }))
+    })
+    await get().selectScope({ type: 'project', projectId: project.id }).catch(() => {})
     return project
   },
 
-  renameProject: async (id, name) => {
-    const project = await projectsApi.rename(id, name)
-    ++projectListRevision
-    set((state) => ({ projects: state.projects.map((item) => item.id === id ? project : item), error: null }))
-    return project
-  },
+  updateProject: (id, patch) => saveItem(() => projectsApi.update(id, patch), (project) => {
+    set((state) => ({ projects: upsert(state.projects, project), error: null }))
+  }),
 }))

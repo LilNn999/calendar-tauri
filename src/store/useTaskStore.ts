@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import { tasksApi } from '@/api'
 import { IPC } from '@shared/ipc-channels'
-import { useProjectStore } from './useProjectStore'
-import { DEFAULT_PROJECT_ID, matchesProject } from '@/lib/projects'
+import { selectScopeMembership, useProjectStore } from './useProjectStore'
+import { getDefaultTaskProjectId, isSameScope, projectIdsInScope } from '@/lib/projects'
 import type { Task, CreateTaskPayload, UpdateTaskPayload, SubtaskPatchItem } from '@shared/types'
 import type { TaskExportOptions, TaskExportSnapshot } from '@/lib/task-export-model'
 
@@ -11,6 +11,19 @@ function notifyWidget() {
 }
 
 let fetchRequest = 0
+
+function currentProjectIds() {
+  const { selectedScope, projects } = useProjectStore.getState()
+  return projectIdsInScope(selectedScope, projects)
+}
+
+function upsertTask(tasks: Task[], saved: Task): Task[] {
+  const index = tasks.findIndex((task) => task.id === saved.id)
+  if (index < 0) return [...tasks, saved]
+  const next = [...tasks]
+  next[index] = saved
+  return next
+}
 
 interface TaskState {
   tasks: Task[]
@@ -38,24 +51,26 @@ export const useTaskStore = create<TaskState>((set, get) => ({
 
   fetchTasks: async (start, end) => {
     const request = ++fetchRequest
-    const projectId = useProjectStore.getState().selectedProjectId
+    const scope = useProjectStore.getState().selectedScope
     set({ loading: true })
     try {
-      const tasks = await tasksApi.list(start, end, projectId)
-      if (request === fetchRequest && projectId === useProjectStore.getState().selectedProjectId) set({ tasks })
+      const tasks = await tasksApi.list(start, end, scope)
+      if (request === fetchRequest && isSameScope(scope, useProjectStore.getState().selectedScope)) set({ tasks })
     } finally {
       if (request === fetchRequest) set({ loading: false })
     }
   },
 
   createTask: async (payload) => {
+    const { selectedScope, projects } = useProjectStore.getState()
     const task = await tasksApi.create({
       ...payload,
-      projectId: payload.projectId ?? useProjectStore.getState().selectedProjectId ?? DEFAULT_PROJECT_ID,
+      projectId: payload.projectId ?? getDefaultTaskProjectId(selectedScope, projects),
     })
+    const projectIds = currentProjectIds()
     // 重复任务不直接加入 store（需要重新展开），重新 fetch 会在 CalendarPage 的 loadData 触发
-    if (!payload.recurrenceType && matchesProject(task.projectId, useProjectStore.getState().selectedProjectId)) {
-      set((s) => ({ tasks: [...s.tasks, task] }))
+    if (!payload.recurrenceType && (!projectIds || projectIds.has(task.projectId))) {
+      set((s) => ({ tasks: upsertTask(s.tasks, task) }))
     }
     notifyWidget()
     return task
@@ -71,9 +86,10 @@ export const useTaskStore = create<TaskState>((set, get) => ({
       // 重复任务：移除所有旧实例（含多个展开日期的副本），由后续 loadData 重新展开
       set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }))
     } else {
+      const projectIds = currentProjectIds()
       set((s) => ({
         tasks: s.tasks.map((t) => (t.id === id ? updated : t))
-          .filter((task) => matchesProject(task.projectId, useProjectStore.getState().selectedProjectId)),
+          .filter((task) => !projectIds || projectIds.has(task.projectId)),
       }))
     }
     notifyWidget()
@@ -149,12 +165,11 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   // 仅修改单日：本地移除该 occurrence（后续 onAfterChange 会重新 fetch）
   detachOccurrence: async (taskId, date, patch) => {
     const newTask = await tasksApi.detachOccurrence(taskId, date, patch)
-    set((s) => ({
-      tasks: [
-        ...s.tasks.filter((t) => !(t.id === taskId && t.dueDate === date)),
-        ...(matchesProject(newTask.projectId, useProjectStore.getState().selectedProjectId) ? [newTask] : []),
-      ],
-    }))
+    const projectIds = currentProjectIds()
+    set((s) => {
+      const tasks = s.tasks.filter((t) => !(t.id === taskId && t.dueDate === date))
+      return { tasks: !projectIds || projectIds.has(newTask.projectId) ? upsertTask(tasks, newTask) : tasks }
+    })
     return newTask
   },
 
@@ -174,7 +189,7 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 
   /**
-   * 导出快照：直接返回 DTO，不写入 tasks、不改动 selectedProjectId，
+   * 导出快照：直接返回 DTO，不写入任务和当前范围，
    * 也不触发完成通知、成就检测或悬浮窗刷新——导出必须是纯只读操作。
    */
   fetchExportSnapshot: async (options) => {
@@ -193,10 +208,17 @@ export const useTaskStore = create<TaskState>((set, get) => ({
   },
 }))
 
-// 切换项目立即清空上一项目的任务，并使未完成的旧请求失效，避免快速切换时串列表。
+// 切换范围或公司成员变化时，使未完成的旧请求失效。
 useProjectStore.subscribe((state, previous) => {
-  if (state.selectedProjectId !== previous.selectedProjectId) {
+  if (!isSameScope(state.selectedScope, previous.selectedScope)) {
     ++fetchRequest
     useTaskStore.setState({ tasks: [], loading: false })
+  } else if (selectScopeMembership(state) !== selectScopeMembership(previous)) {
+    ++fetchRequest
+    const projectIds = projectIdsInScope(state.selectedScope, state.projects)
+    useTaskStore.setState(({ tasks }) => ({
+      tasks: tasks.filter((task) => !projectIds || projectIds.has(task.projectId)),
+      loading: false,
+    }))
   }
 })

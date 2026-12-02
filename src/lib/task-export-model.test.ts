@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import type { Priority, Project, RecurrenceType, Task } from "@shared/types";
+import type { Company, Priority, Project, RecurrenceType, Task } from "@shared/types";
 import type { Subtask } from "@shared/types";
 import type { TaskOccurrenceRow, SubtaskOccurrenceRow } from "./db.ts";
 import type {
@@ -44,8 +44,12 @@ const { buildTaskExportSnapshot, matchesRecurrence } = selector;
 export const TODAY = "2026-10-14";
 export const CAPTURED_AT = "2026-10-14T09:30:00.000Z";
 const PROJECTS: Project[] = [
-  { id: 1, name: "个人生活", createdAt: "2026-01-01T00:00:00.000Z" },
-  { id: 2, name: "工作", createdAt: "2026-01-02T00:00:00.000Z" },
+  { id: 1, companyId: 1, name: "个人生活", createdAt: "2026-01-01T00:00:00.000Z" },
+  { id: 2, companyId: 2, name: "工作", createdAt: "2026-01-02T00:00:00.000Z" },
+];
+const COMPANIES: Company[] = [
+  { id: 1, name: "默认公司", createdAt: "" },
+  { id: 2, name: "工作公司", createdAt: "" },
 ];
 
 export interface TaskSeed {
@@ -107,6 +111,7 @@ export interface Seed {
   occurrences?: Array<Partial<TaskOccurrenceRow> & { taskId: number; date: string }>;
   subtaskOccurrences?: Array<Partial<SubtaskOccurrenceRow> & { subtaskId: number; date: string }>;
   projects?: Project[];
+  companies?: Company[];
   today?: string;
 }
 
@@ -135,6 +140,7 @@ export function makeRaw(seed: Seed): TaskExportRaw {
     capturedAt: CAPTURED_AT,
     today: seed.today ?? TODAY,
     projects: seed.projects ?? PROJECTS,
+    companies: seed.companies ?? COMPANIES,
   };
 }
 
@@ -560,7 +566,7 @@ test("指定导出项目只保留该项目的母子任务并重新统计", () =>
   });
   const snapshot = buildTaskExportSnapshot(raw, { includeRecurring: false, projectId: 2 });
   assert.deepEqual(snapshot.tasks.map((task) => task.taskId), [2]);
-  assert.deepEqual(snapshot.project, { id: 2, name: "工作" });
+  assert.deepEqual(snapshot.scope, { type: "project", projectId: 2, projectName: "工作", companyId: 2, companyName: "工作公司" });
   assert.deepEqual(snapshot.summary, { taskCount: 1, subtaskCount: 2, completedSubtaskCount: 1 });
   assert.deepEqual(snapshot.tasks[0].subtasks.map((subtask) => subtask.title), ["工作甲", "工作乙"]);
 });
@@ -572,13 +578,34 @@ test("全部项目选项保留跨项目任务", () => {
   ] });
   const snapshot = buildTaskExportSnapshot(raw, { includeRecurring: false, projectId: null });
   assert.deepEqual(snapshot.tasks.map((task) => task.taskId), [1, 2]);
-  assert.equal(snapshot.project, null);
+  assert.deepEqual(snapshot.scope, { type: "all" });
 });
 
 test("没有未完成任务的项目仍保留所选项目名", () => {
   const snapshot = buildTaskExportSnapshot(makeRaw({ tasks: [] }), { includeRecurring: false, projectId: 2 });
-  assert.deepEqual(snapshot.project, { id: 2, name: "工作" });
+  assert.deepEqual(snapshot.scope, { type: "project", projectId: 2, projectName: "工作", companyId: 2, companyName: "工作公司" });
   assert.deepEqual(snapshot.summary, { taskCount: 0, subtaskCount: 0, completedSubtaskCount: 0 });
+});
+
+test("公司范围优先于旧项目选项，空公司保留名称，且明确拒绝不存在的公司", () => {
+  const raw = makeRaw({
+    tasks: [
+      { id: 1, title: "个人", dueDate: TODAY, projectId: 1 },
+      { id: 2, title: "工作", dueDate: TODAY, projectId: 2 },
+      { id: 3, title: "新工作", dueDate: TODAY, projectId: 3 },
+    ],
+    projects: [...PROJECTS, { id: 3, companyId: 2, name: "另一项目", createdAt: "" }],
+    companies: [...COMPANIES, { id: 3, name: "空公司", createdAt: "" }],
+  });
+  const snapshot = buildTaskExportSnapshot(raw, { includeRecurring: false, scope: { type: "company", companyId: 2 }, projectId: 1 });
+  assert.deepEqual(snapshot.scope, { type: "company", companyId: 2, companyName: "工作公司" });
+  assert.deepEqual(snapshot.tasks.map((task) => [task.taskId, task.companyName, task.projectName]), [
+    [2, "工作公司", "工作"], [3, "工作公司", "另一项目"],
+  ]);
+  const empty = buildTaskExportSnapshot(raw, { includeRecurring: false, scope: { type: "company", companyId: 3 } });
+  assert.deepEqual(empty.scope, { type: "company", companyId: 3, companyName: "空公司" });
+  assert.equal(empty.tasks.length, 0);
+  assert.throws(() => buildTaskExportSnapshot(raw, { includeRecurring: false, scope: { type: "company", companyId: 99 } }), /公司不存在/);
 });
 
 test("非法或不存在的导出项目被明确拒绝", () => {

@@ -1,7 +1,13 @@
 import Database from "@tauri-apps/plugin-sql";
 import { invoke as invokeCore } from "@tauri-apps/api/core";
-import { DEFAULT_PROJECT_ID, DEFAULT_PROJECT_NAME, PROJECT_SELECTION_KEY, matchesProject, normalizeProjectName } from "@/lib/projects";
-import { migrateProjects } from "@/lib/project-migration";
+import {
+  ALL_WORKSPACE_SCOPE, DEFAULT_COMPANY_ID, DEFAULT_COMPANY_NAME, DEFAULT_PROJECT_ID, DEFAULT_PROJECT_NAME,
+  PROJECT_SELECTION_KEY, WORKSPACE_SCOPE_KEY, isEntityId, isWorkspaceScope, nameKey,
+  normalizeCompanyName, normalizeProjectName, projectIdsInScope, requireWorkspaceScope, taskScopeSql,
+} from "@/lib/projects";
+import { migrateCompanies, migrateProjects } from "@/lib/project-migration";
+import rebuildProjects from "./projects-v4-rebuild.sql?raw";
+import finalizeCompanies from "./projects-v4-finalize.sql?raw";
 import { matchesRecurrence } from "@/lib/task-recurrence";
 import {
   addDays, eachDayOfInterval, format, isAfter, isBefore,
@@ -11,11 +17,11 @@ import type {
   CheckinDefinition, CheckinEntry, CreateCheckinDefPayload, CreateTaskPayload,
   DailyNote, Priority, RecurrenceType, StreakData, Subtask, SubtaskPatchItem, Task,
   TimeRange, TrendPoint, UpdateTaskPayload, UpsertCheckinEntryPayload,
-  Project, ProjectScope,
+  Company, Project, ProjectPatch, WorkspaceScope,
 } from "@/shared/types";
 import {
   buildTaskExportSnapshot,
-  validateTaskExportOptions,
+  resolveTaskExportScope,
   type TaskExportOptions,
   type TaskExportSnapshot,
 } from "@/lib/task-export-model";
@@ -171,13 +177,16 @@ function expandRecurringStats(
 }
 
 export interface Db {
+  listCompanies(): Promise<Company[]>;
+  createCompany(name: string): Promise<Company>;
+  renameCompany(id: number, name: string): Promise<Company>;
   listProjects(): Promise<Project[]>;
-  createProject(name: string): Promise<Project>;
-  renameProject(id: number, name: string): Promise<Project>;
-  getSelectedProjectId(): Promise<ProjectScope>;
-  selectProject(projectId: ProjectScope): Promise<void>;
-  listTasks(start: string, end: string, projectId?: ProjectScope): Promise<TaskListItem[]>;
-  /** 只读导出快照：不限月份、按导出项目筛选，不触发失败标记等写库副作用。 */
+  createProject(name: string, companyId?: number): Promise<Project>;
+  updateProject(id: number, patch: ProjectPatch): Promise<Project>;
+  getWorkspaceScope(): Promise<WorkspaceScope>;
+  setWorkspaceScope(scope: WorkspaceScope): Promise<void>;
+  listTasks(start: string, end: string, scope?: WorkspaceScope): Promise<TaskListItem[]>;
+  /** 只读导出快照：按工作区范围筛选各月份的未完成任务。 */
   getTaskExportSnapshot(options: TaskExportOptions): Promise<TaskExportSnapshot>;
   createTask(payload: CreateTaskPayload): Promise<Task>;
   updateTask(id: number, patch: UpdateTaskPayload): Promise<Task>;
@@ -191,10 +200,10 @@ export interface Db {
   splitFromDate(taskId: number, date: string, patch: { projectId?: number; title?: string; priority?: Priority; notes?: string; recurrenceEnd?: string; subtasks?: SubtaskPatchItem[] }): Promise<Task | null>;
   toggleSubtask(subtaskId: number, date: string, isCompleted: boolean): Promise<void>;
   updateSubtasks(taskId: number, items: { id?: number; title: string }[]): Promise<void>;
-  listDeleted(projectId?: ProjectScope): Promise<Task[]>;
+  listDeleted(scope?: WorkspaceScope): Promise<Task[]>;
   restore(id: number): Promise<Task>;
   purgeTrashed(id: number): Promise<void>;
-  emptyTrash(projectId?: ProjectScope): Promise<void>;
+  emptyTrash(scope?: WorkspaceScope): Promise<void>;
   listCheckinDefs(): Promise<CheckinDefinition[]>;
   createCheckinDef(payload: CreateCheckinDefPayload): Promise<CheckinDefinition>;
   updateCheckinDef(id: number, patch: Partial<CreateCheckinDefPayload>): Promise<CheckinDefinition>;
@@ -206,10 +215,10 @@ export interface Db {
   upsertCheckinEntry(payload: UpsertCheckinEntryPayload): Promise<CheckinEntry>;
   getNote(date: string): Promise<DailyNote | null>;
   upsertNote(date: string, content: string): Promise<DailyNote>;
-  completion(range: TimeRange, projectId?: ProjectScope): Promise<import("@/shared/types").CompletionStats>;
+  completion(range: TimeRange, scope?: WorkspaceScope): Promise<import("@/shared/types").CompletionStats>;
   numericTrend(defId: number, range: TimeRange): Promise<TrendPoint[]>;
-  streakSummary(projectId?: ProjectScope): Promise<StreakData>;
-  taskTrend(range: TimeRange, projectId?: ProjectScope): Promise<import("@/shared/types").TaskTrendStats[]>;
+  streakSummary(scope?: WorkspaceScope): Promise<StreakData>;
+  taskTrend(range: TimeRange, scope?: WorkspaceScope): Promise<import("@/shared/types").TaskTrendStats[]>;
   listAchievements(): Promise<Array<{ id: number; key: string; title: string; description: string; icon: string; earned: boolean; earnedAt: string | null }>>;
   checkAndUnlockAchievements(): Promise<Array<{ id: number; key: string; title: string; description: string; icon: string; earned: boolean; earnedAt: string | null }>>;
   getSetting<T>(key: string, fallback: T): Promise<T>;
@@ -301,35 +310,85 @@ function computeStreakFrom(tasks: Pick<Task, "dueDate" | "isCompleted" | "isFail
   return { currentStreak, longestStreak, lastCheckDate: sortedDays[sortedDays.length - 1] ?? null };
 }
 
+const COMPANY_EXISTS_ERROR = '公司不存在，请重新选择';
+const PROJECT_EXISTS_ERROR = '项目不存在，请重新选择';
+const DUPLICATE_COMPANY_ERROR = '已存在同名公司，请换一个名称';
+const DUPLICATE_PROJECT_ERROR = '该公司已存在同名项目，请换一个名称';
+
+async function readWorkspaceScope(db: Db): Promise<WorkspaceScope> {
+  let value = await db.getSetting<unknown>(WORKSPACE_SCOPE_KEY, undefined);
+  if (value === undefined) {
+    const legacy = await db.getSetting<unknown>(PROJECT_SELECTION_KEY, undefined);
+    if (legacy === null) return ALL_WORKSPACE_SCOPE;
+    if (isEntityId(legacy)) value = { type: 'project', projectId: legacy };
+  }
+  const scope = isWorkspaceScope(value) ? value : null;
+  if (scope?.type === 'all') return ALL_WORKSPACE_SCOPE;
+  if (scope?.type === 'company' && (await db.listCompanies()).some((company) => company.id === scope.companyId)) {
+    return { type: 'company', companyId: scope.companyId };
+  }
+  const projects = await db.listProjects();
+  if (scope?.type === 'project' && projects.some((project) => project.id === scope.projectId)) {
+    return { type: 'project', projectId: scope.projectId };
+  }
+  const fallback = projects.find((project) => project.id === DEFAULT_PROJECT_ID) ?? projects[0];
+  return fallback ? { type: 'project', projectId: fallback.id } : ALL_WORKSPACE_SCOPE;
+}
+
+async function writeWorkspaceScope(db: Db, scope: WorkspaceScope): Promise<void> {
+  requireWorkspaceScope(scope);
+  if (scope.type === 'company' && !(await db.listCompanies()).some((company) => company.id === scope.companyId)) {
+    throw new Error(COMPANY_EXISTS_ERROR);
+  }
+  if (scope.type === 'project' && !(await db.listProjects()).some((project) => project.id === scope.projectId)) {
+    throw new Error(PROJECT_EXISTS_ERROR);
+  }
+  try {
+    await db.setSetting(WORKSPACE_SCOPE_KEY, scope);
+  } catch (error) {
+    console.error('保存工作区范围失败:', error);
+    throw new Error('切换工作区失败，请稍后重试');
+  }
+}
+
 export class SqliteDb implements Db {
   private db!: Database;
   private inited = false;
 
-  async connect() {
+  async connect(onTestDataSeeded?: () => void) {
     if (this.inited) return;
     const testMode = await this.isTestDataMode();
-    this.db = await Database.load(testMode ? "sqlite:test-calendar.db" : "sqlite:calendar.db");
-    // 双窗口同时初始化时避免锁库
-    await this.db.execute("PRAGMA busy_timeout = 5000");
-    await this.migrate();
-    if (testMode && await this.isMainWindow()) { // 只由主窗口写入示例数据，避免悬浮窗并发重复
-      try {
-        await this.seedTestData();
-      } catch { /* 测试数据写入失败不阻塞正式使用 */ }
-    } else if (!testMode) {
-      try {
-        await this.cleanupLegacyTestData();
-      } catch (e) {
-        console.error("清理旧测试数据失败:", e);
+    const database = testMode ? 'sqlite:test-calendar.db' : 'sqlite:calendar.db';
+    const initialize = async () => {
+      if (this.inited) return;
+      this.db = await Database.load(database);
+      await this.db.execute('PRAGMA busy_timeout = 5000');
+      await this.migrate();
+      if (testMode && await this.isMainWindow()) { // 只由主窗口写入示例数据
+        try {
+          if (await this.seedTestData()) onTestDataSeeded?.();
+        } catch (error) {
+          console.error('写入测试示例失败:', error);
+        }
+      } else if (!testMode) {
+        try {
+          await this.cleanupLegacyTestData();
+        } catch (error) {
+          console.error('清理旧测试数据失败:', error);
+        }
       }
-    }
-    this.inited = true;
+      this.inited = true;
+    };
+    // 同源窗口按库名顺序初始化，已发布的 v1–v3 迁移照常执行。
+    const locks = globalThis.navigator?.locks;
+    if (locks) await locks.request(`calendar-init:${database}`, initialize);
+    else await initialize();
   }
 
   private async migrate() {
     const rows = await this.db.select<{ user_version: number }[]>("PRAGMA user_version");
     const version = rows[0]?.user_version ?? 0;
-    if (version >= 3) return;
+    if (version >= 4) return;
     if (version < 1) {
     const sql = `
       CREATE TABLE IF NOT EXISTS tasks (
@@ -426,6 +485,45 @@ export class SqliteDb implements Db {
       await this.db.execute("PRAGMA user_version = 2");
     }
     if (version < 3) await migrateProjects(this.db);
+    if (version < 4) await migrateCompanies(this.db, { rebuild: rebuildProjects, finalize: finalizeCompanies },
+      isTauri ? () => invokeCore<void>('migrate_companies') : undefined);
+  }
+
+  async listCompanies(): Promise<Company[]> {
+    try {
+      return await this.db.select<Company[]>('SELECT * FROM companies ORDER BY id ASC');
+    } catch (error) {
+      console.error('读取公司失败:', error);
+      throw new Error('无法读取公司，请稍后重试');
+    }
+  }
+
+  async createCompany(name: string): Promise<Company> {
+    const normalized = normalizeCompanyName(name);
+    const createdAt = nowIso();
+    try {
+      const result = await this.db.execute('INSERT INTO companies (name, createdAt) VALUES (?, ?)', [normalized, createdAt]);
+      return { id: result.lastInsertId!, name: normalized, createdAt };
+    } catch (error) {
+      if (String(error).includes('UNIQUE constraint failed: companies.name')) throw new Error(DUPLICATE_COMPANY_ERROR);
+      console.error('新建公司失败:', error);
+      throw new Error('新建公司失败，请稍后重试');
+    }
+  }
+
+  async renameCompany(id: number, name: string): Promise<Company> {
+    const normalized = normalizeCompanyName(name);
+    if (!isEntityId(id)) throw new Error(COMPANY_EXISTS_ERROR);
+    let company: Company | undefined;
+    try {
+      [company] = await this.db.select<Company[]>('UPDATE companies SET name = ? WHERE id = ? RETURNING *', [normalized, id]);
+    } catch (error) {
+      if (String(error).includes('UNIQUE constraint failed: companies.name')) throw new Error(DUPLICATE_COMPANY_ERROR);
+      console.error('重命名公司失败:', error);
+      throw new Error('重命名公司失败，请稍后重试');
+    }
+    if (!company) throw new Error(COMPANY_EXISTS_ERROR);
+    return company;
   }
 
   async listProjects(): Promise<Project[]> {
@@ -438,65 +536,56 @@ export class SqliteDb implements Db {
   }
 
   private async requireProject(projectId: number): Promise<void> {
-    if (!Number.isInteger(projectId) || projectId < 1) throw new Error('请选择有效的项目');
     const projects = await this.listProjects();
-    if (!projects.some((project) => project.id === projectId)) throw new Error('项目不存在，请重新选择');
+    if (!projects.some((project) => project.id === projectId)) throw new Error(PROJECT_EXISTS_ERROR);
   }
 
-  async createProject(name: string): Promise<Project> {
+  async createProject(name: string, companyId = DEFAULT_COMPANY_ID): Promise<Project> {
     const normalized = normalizeProjectName(name);
-    const projects = await this.listProjects();
-    if (projects.some((project) => project.name.toLowerCase() === normalized.toLowerCase())) {
-      throw new Error('已存在同名项目，请换一个名称');
-    }
+    if (!isEntityId(companyId)) throw new Error(COMPANY_EXISTS_ERROR);
+    const createdAt = nowIso();
     try {
-      const createdAt = nowIso();
-      const result = await this.db.execute('INSERT INTO projects (name, createdAt) VALUES (?, ?)', [normalized, createdAt]);
-      return { id: result.lastInsertId!, name: normalized, createdAt };
+      const result = await this.db.execute('INSERT INTO projects (companyId, name, createdAt) VALUES (?, ?, ?)', [companyId, normalized, createdAt]);
+      return { id: result.lastInsertId!, companyId, name: normalized, createdAt };
     } catch (error) {
+      if (String(error).includes('项目所属公司不存在')) throw new Error(COMPANY_EXISTS_ERROR);
+      if (String(error).includes('UNIQUE constraint failed: projects.companyId, projects.name')) throw new Error(DUPLICATE_PROJECT_ERROR);
       console.error('新建项目失败:', error);
-      throw new Error('新建项目失败，请检查名称是否重复后重试');
+      throw new Error('新建项目失败，请稍后重试');
     }
   }
 
-  async renameProject(id: number, name: string): Promise<Project> {
-    const normalized = normalizeProjectName(name);
-    const projects = await this.listProjects();
-    const project = projects.find((item) => item.id === id);
-    if (!project) throw new Error('项目不存在，请重新选择');
-    if (projects.some((item) => item.id !== id && item.name.toLowerCase() === normalized.toLowerCase())) {
-      throw new Error('已存在同名项目，请换一个名称');
-    }
+  async updateProject(id: number, patch: ProjectPatch): Promise<Project> {
+    const name = patch.name === undefined ? null : normalizeProjectName(patch.name);
+    if (!isEntityId(id)) throw new Error(PROJECT_EXISTS_ERROR);
+    if (patch.companyId !== undefined && !isEntityId(patch.companyId)) throw new Error(COMPANY_EXISTS_ERROR);
+    let project: Project | undefined;
     try {
-      // 只更新名称，保留项目主键、任务归属与完成记录。
-      await this.db.execute('UPDATE projects SET name = ? WHERE id = ?', [normalized, id]);
-      return { ...project, name: normalized };
+      // 在同一条 SQL 中更新并返回项目，保留主键和任务完成记录，也保留未修改的字段。
+      [project] = await this.db.select<Project[]>(`UPDATE projects
+        SET name = COALESCE(?, name), companyId = COALESCE(?, companyId) WHERE id = ? RETURNING *`,
+        [name, patch.companyId ?? null, id]);
     } catch (error) {
-      console.error('重命名项目失败:', error);
-      throw new Error('重命名项目失败，请检查名称是否重复后重试');
+      if (String(error).includes('项目所属公司不存在')) throw new Error(COMPANY_EXISTS_ERROR);
+      if (String(error).includes('UNIQUE constraint failed: projects.companyId, projects.name')) throw new Error(DUPLICATE_PROJECT_ERROR);
+      console.error('保存项目失败:', error);
+      throw new Error('保存项目失败，请稍后重试');
+    }
+    if (!project) throw new Error(PROJECT_EXISTS_ERROR);
+    return project;
+  }
+
+  async getWorkspaceScope(): Promise<WorkspaceScope> {
+    try {
+      return await readWorkspaceScope(this);
+    } catch (error) {
+      console.error('读取工作区范围失败:', error);
+      throw new Error('无法读取工作区范围，请稍后重试');
     }
   }
 
-  async getSelectedProjectId(): Promise<ProjectScope> {
-    try {
-      const selected = await this.getSetting<ProjectScope>(PROJECT_SELECTION_KEY, DEFAULT_PROJECT_ID);
-      if (selected === null) return null;
-      const projects = await this.listProjects();
-      return projects.some((project) => project.id === selected) ? selected : DEFAULT_PROJECT_ID;
-    } catch (error) {
-      console.error('读取当前项目失败:', error);
-      throw new Error('无法读取当前项目，请稍后重试');
-    }
-  }
-
-  async selectProject(projectId: ProjectScope): Promise<void> {
-    if (projectId !== null) await this.requireProject(projectId);
-    try {
-      await this.setSetting(PROJECT_SELECTION_KEY, projectId);
-    } catch (error) {
-      console.error('保存当前项目失败:', error);
-      throw new Error('切换项目失败，请稍后重试');
-    }
+  async setWorkspaceScope(scope: WorkspaceScope): Promise<void> {
+    await writeWorkspaceScope(this, scope);
   }
 
   private async seedAchievements() {
@@ -569,17 +658,31 @@ export class SqliteDb implements Db {
     await this.db.execute("DELETE FROM earned_achievements WHERE earnedAt >= ? AND earnedAt < ?", [marker, end]);
     await this.db.execute("DELETE FROM settings WHERE key = 'testDataSeededAt'");
   }
-  private async seedTestData(): Promise<void> {
-    const seeded = await this.getSetting<string | null>("testDataSeededAt", null);
-    if (seeded) return;
+  private async seedTestData(): Promise<boolean> {
+    // 先登记一次性初始化，即使写入中断，再启动也不会重复填充样例。
+    const claim = await this.db.execute(`INSERT OR IGNORE INTO settings (key, value)
+      SELECT ?, ? WHERE NOT EXISTS (
+        SELECT 1 FROM tasks
+        UNION ALL SELECT 1 FROM checkin_definitions
+        UNION ALL SELECT 1 FROM daily_notes
+        UNION ALL SELECT 1 FROM companies WHERE id <> ? OR name <> ?
+        UNION ALL SELECT 1 FROM projects WHERE id <> ? OR companyId <> ? OR name <> ?
+      )`, ['testDataSeededAt', JSON.stringify(nowIso()), DEFAULT_COMPANY_ID, DEFAULT_COMPANY_NAME,
+        DEFAULT_PROJECT_ID, DEFAULT_COMPANY_ID, DEFAULT_PROJECT_NAME]);
+    if (!claim.rowsAffected) return false;
+
+    const company = await this.createCompany('合众伟奇');
+    const coordination = await this.createProject('数字化专业集约管控平台', company.id);
+    const monitoring = await this.createProject('配网线损态势监测系统', company.id);
+    const study = await this.createProject('资料整理', DEFAULT_COMPANY_ID);
 
     const today = todayStr();
     const baseDate = parseISO(today);
     const dateAt = (offset: number) => format(addDays(baseDate, offset), "yyyy-MM-dd");
-    const ts = nowIso();
 
     const createTask = async (input: {
       title: string;
+      projectId?: number;
       priority: Priority;
       dueDate: string;
       notes?: string;
@@ -593,6 +696,7 @@ export class SqliteDb implements Db {
     }): Promise<Task> => {
       const task = await this.createTask({
         title: input.title,
+        projectId: input.projectId,
         priority: input.priority,
         dueDate: input.dueDate,
         notes: input.notes,
@@ -638,6 +742,7 @@ export class SqliteDb implements Db {
 
     await createTask({
       title: "高优先级：完成发布前测试",
+      projectId: coordination.id,
       priority: "high",
       dueDate: dateAt(0),
       notes: "重点验证主题切换、悬浮窗透明度与数据统计链路。",
@@ -645,6 +750,7 @@ export class SqliteDb implements Db {
     });
     await createTask({
       title: "整理本周会议纪要",
+      projectId: monitoring.id,
       priority: "medium",
       dueDate: dateAt(0),
       notes: "会后 24 小时内同步给项目组。",
@@ -652,6 +758,7 @@ export class SqliteDb implements Db {
     });
     await createTask({
       title: "浏览皮肤参考稿",
+      projectId: study.id,
       priority: "low",
       dueDate: dateAt(0),
     });
@@ -665,12 +772,14 @@ export class SqliteDb implements Db {
     });
     await createTask({
       title: "修复旧数据导入交互",
+      projectId: coordination.id,
       priority: "medium",
       dueDate: dateAt(-1),
       failed: true,
     });
     await createTask({
       title: "准备产品评审材料",
+      projectId: monitoring.id,
       priority: "high",
       dueDate: dateAt(1),
       notes: "包含原型链接、里程碑与风险清单。",
@@ -700,6 +809,7 @@ export class SqliteDb implements Db {
     });
     await createTask({
       title: "验证回收站恢复",
+      projectId: study.id,
       priority: "none",
       dueDate: dateAt(-12),
       failed: true,
@@ -713,6 +823,7 @@ export class SqliteDb implements Db {
 
     await createTask({
       title: "每日站会",
+      projectId: coordination.id,
       priority: "medium",
       dueDate: dateAt(0),
       recurrenceType: "daily",
@@ -819,19 +930,19 @@ export class SqliteDb implements Db {
     await this.upsertNote(dateAt(0), "今日备注：测试日历、任务、子任务、打卡、备注与统计的完整链路。");
     await this.upsertNote(dateAt(-1), "昨日备注：已完成深色主题与悬浮窗实机验收，剩余项记录在待办中。");
     await this.upsertNote(dateAt(2), "未来备注：用于验证日历中的备注提示与周视图展示。");
-
-    await this.setSetting("testDataSeededAt", ts);
+    return true;
   }
 
-  private async listRaw(start: string, end: string, projectId?: ProjectScope): Promise<TaskListRaw> {
+  private async listRaw(start: string, end: string, scope: WorkspaceScope): Promise<TaskListRaw> {
+    const { where, params } = taskScopeSql(scope);
     const taskRows = await this.db.select<SqlRow[]>(
       `SELECT * FROM tasks
        WHERE deletedAt IS NULL AND (
          (recurrenceType IS NULL AND dueDate >= ? AND dueDate <= ?)
          OR (recurrenceType IS NOT NULL AND dueDate <= ? AND (recurrenceEnd IS NULL OR recurrenceEnd >= ?))
-       ) AND (? IS NULL OR projectId = ?)
+       ) AND ${where}
        ORDER BY CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END, createdAt ASC`,
-      [start, end, end, start, projectId ?? null, projectId ?? null],
+      [start, end, end, start, ...params],
     );
     const tasks = taskRows.map(mapTask);
     const recurringIds = tasks.filter((t) => t.recurrenceType).map((t) => t.id);
@@ -868,9 +979,9 @@ export class SqliteDb implements Db {
     await this.setSetting("lastFailedCheckDate", today);
   }
 
-  async listTasks(start: string, end: string, projectId?: ProjectScope): Promise<TaskListItem[]> {
+  async listTasks(start: string, end: string, scope = ALL_WORKSPACE_SCOPE): Promise<TaskListItem[]> {
     await this.checkAndMarkFailed();
-    const raw = await this.listRaw(start, end, projectId);
+    const raw = await this.listRaw(start, end, scope);
     return buildTaskList(raw, start, end);
   }
 
@@ -1179,10 +1290,16 @@ export class SqliteDb implements Db {
     }
   }
 
-  async listDeleted(projectId?: ProjectScope): Promise<Task[]> {
-    const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-    const rows = await this.db.select<SqlRow[]>(`SELECT * FROM tasks WHERE deletedAt IS NOT NULL AND deletedAt >= ? AND (? IS NULL OR projectId = ?) ORDER BY deletedAt DESC`, [cutoff, projectId ?? null, projectId ?? null]);
-    return rows.map(mapTask);
+  async listDeleted(scope = ALL_WORKSPACE_SCOPE): Promise<Task[]> {
+    const { where, params } = taskScopeSql(scope);
+    try {
+      const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      const rows = await this.db.select<SqlRow[]>(`SELECT * FROM tasks WHERE deletedAt IS NOT NULL AND deletedAt >= ? AND ${where} ORDER BY deletedAt DESC`, [cutoff, ...params]);
+      return rows.map(mapTask);
+    } catch (error) {
+      console.error('读取回收箱失败:', error);
+      throw new Error('无法读取回收箱，请稍后重试');
+    }
   }
 
   async restore(id: number): Promise<Task> {
@@ -1200,9 +1317,15 @@ export class SqliteDb implements Db {
     await this.db.execute(`DELETE FROM tasks WHERE id = ?`, [id]);
   }
 
-  async emptyTrash(projectId?: ProjectScope): Promise<void> {
-    const rows = await this.db.select<SqlRow[]>(`SELECT id FROM tasks WHERE deletedAt IS NOT NULL AND (? IS NULL OR projectId = ?)`, [projectId ?? null, projectId ?? null]);
-    for (const r of rows) await this.purgeTrashed(r.id as number);
+  async emptyTrash(scope = ALL_WORKSPACE_SCOPE): Promise<void> {
+    const { where, params } = taskScopeSql(scope);
+    try {
+      // 在同一语句内判断项目归属并删除，SQLite 外键级联清理子任务和完成记录。
+      await this.db.execute(`DELETE FROM tasks WHERE deletedAt IS NOT NULL AND ${where}`, params);
+    } catch (error) {
+      console.error('清空回收箱失败:', error);
+      throw new Error('清空回收箱失败，请稍后重试');
+    }
   }
 
   async listCheckinDefs(): Promise<CheckinDefinition[]> {
@@ -1307,13 +1430,14 @@ export class SqliteDb implements Db {
     return mapNote(rows[0]);
   }
 
-  async completion(range: TimeRange, projectId?: ProjectScope): Promise<import("@/shared/types").CompletionStats> {
+  async completion(range: TimeRange, scope = ALL_WORKSPACE_SCOPE): Promise<import("@/shared/types").CompletionStats> {
     const { start, end } = getDateRange(range);
+    const { where, params } = taskScopeSql(scope);
     const today = todayStr();
     const nonRecurring = await this.db.select<SqlRow[]>(
-      `SELECT dueDate, isCompleted, isFailed FROM tasks WHERE deletedAt IS NULL AND dueDate >= ? AND dueDate <= ? AND recurrenceType IS NULL AND (? IS NULL OR projectId = ?)`, [start, end, projectId ?? null, projectId ?? null]);
+      `SELECT dueDate, isCompleted, isFailed FROM tasks WHERE deletedAt IS NULL AND dueDate >= ? AND dueDate <= ? AND recurrenceType IS NULL AND ${where}`, [start, end, ...params]);
     const recurringRows = await this.db.select<SqlRow[]>(
-      `SELECT * FROM tasks WHERE deletedAt IS NULL AND recurrenceType IS NOT NULL AND dueDate <= ? AND (recurrenceEnd IS NULL OR recurrenceEnd >= ?) AND (? IS NULL OR projectId = ?)`, [end, start, projectId ?? null, projectId ?? null]);
+      `SELECT * FROM tasks WHERE deletedAt IS NULL AND recurrenceType IS NOT NULL AND dueDate <= ? AND (recurrenceEnd IS NULL OR recurrenceEnd >= ?) AND ${where}`, [end, start, ...params]);
     const recurringTasks = recurringRows.map(mapTask);
     const recurringIds = recurringTasks.map((t) => t.id);
     let occurrences: TaskOccurrenceRow[] = [];
@@ -1370,19 +1494,21 @@ export class SqliteDb implements Db {
     });
   }
 
-  async streakSummary(projectId?: ProjectScope): Promise<StreakData> {
-    const rows = await this.db.select<SqlRow[]>(`SELECT dueDate, isCompleted, isFailed FROM tasks WHERE deletedAt IS NULL AND dueDate <= ? AND (? IS NULL OR projectId = ?) ORDER BY dueDate DESC`, [todayStr(), projectId ?? null, projectId ?? null]);
+  async streakSummary(scope = ALL_WORKSPACE_SCOPE): Promise<StreakData> {
+    const { where, params } = taskScopeSql(scope);
+    const rows = await this.db.select<SqlRow[]>(`SELECT dueDate, isCompleted, isFailed FROM tasks WHERE deletedAt IS NULL AND dueDate <= ? AND ${where} ORDER BY dueDate DESC`, [todayStr(), ...params]);
     return computeStreakFrom(rows.map((r) => ({ dueDate: r.dueDate as string, isCompleted: Boolean(r.isCompleted), isFailed: Boolean(r.isFailed) })));
   }
 
-  async taskTrend(range: TimeRange, projectId?: ProjectScope): Promise<import("@/shared/types").TaskTrendStats[]> {
+  async taskTrend(range: TimeRange, scope = ALL_WORKSPACE_SCOPE): Promise<import("@/shared/types").TaskTrendStats[]> {
     const { start, end } = getDateRange(range);
+    const { where, params } = taskScopeSql(scope);
     const today = todayStr();
     const taskRows = await this.db.select<SqlRow[]>(
       `SELECT * FROM tasks WHERE deletedAt IS NULL AND (
          (recurrenceType IS NULL AND dueDate >= ? AND dueDate <= ?)
          OR (recurrenceType IS NOT NULL AND dueDate <= ? AND (recurrenceEnd IS NULL OR recurrenceEnd >= ?))
-       ) AND (? IS NULL OR projectId = ?)`, [start, end, end, start, projectId ?? null, projectId ?? null]);
+       ) AND ${where}`, [start, end, end, start, ...params]);
     const tasks = taskRows.map(mapTask);
     const recurringIds = tasks.filter((t) => t.recurrenceType).map((t) => t.id);
     let occRowsAll: SqlRow[] = [];
@@ -1490,7 +1616,9 @@ export class SqliteDb implements Db {
 /* ================= 内存实现（浏览器预览） ================= */
 
 export class MemoryDb implements Db {
-  private projects: Project[] = [{ id: DEFAULT_PROJECT_ID, name: DEFAULT_PROJECT_NAME, createdAt: nowIso() }];
+  private companies: Company[] = [{ id: DEFAULT_COMPANY_ID, name: DEFAULT_COMPANY_NAME, createdAt: nowIso() }];
+  private nextCompanyId = DEFAULT_COMPANY_ID + 1;
+  private projects: Project[] = [{ id: DEFAULT_PROJECT_ID, companyId: DEFAULT_COMPANY_ID, name: DEFAULT_PROJECT_NAME, createdAt: nowIso() }];
   private nextProjectId = DEFAULT_PROJECT_ID + 1;
   private tasks: Task[] = [];
   private taskOccurrences: TaskOccurrenceRow[] = [];
@@ -1518,47 +1646,73 @@ export class MemoryDb implements Db {
 
   private nid() { return this.nextId++; }
 
+  async listCompanies(): Promise<Company[]> { return this.companies.map((company) => ({ ...company })); }
+
+  async createCompany(name: string): Promise<Company> {
+    const normalized = normalizeCompanyName(name);
+    if (this.companies.some((company) => nameKey(company.name) === nameKey(normalized))) throw new Error(DUPLICATE_COMPANY_ERROR);
+    const company = { id: this.nextCompanyId++, name: normalized, createdAt: nowIso() };
+    this.companies.push(company);
+    return { ...company };
+  }
+
+  async renameCompany(id: number, name: string): Promise<Company> {
+    const normalized = normalizeCompanyName(name);
+    const company = this.companies.find((item) => item.id === id);
+    if (!company) throw new Error(COMPANY_EXISTS_ERROR);
+    if (this.companies.some((item) => item.id !== id && nameKey(item.name) === nameKey(normalized))) throw new Error(DUPLICATE_COMPANY_ERROR);
+    company.name = normalized;
+    return { ...company };
+  }
+
   async listProjects(): Promise<Project[]> { return this.projects.map((project) => ({ ...project })); }
 
   private requireProject(projectId: number): void {
-    if (!this.projects.some((project) => project.id === projectId)) throw new Error('项目不存在，请重新选择');
+    if (!this.projects.some((project) => project.id === projectId)) throw new Error(PROJECT_EXISTS_ERROR);
   }
 
-  async createProject(name: string): Promise<Project> {
+  private validateProjectCompany(name: string, companyId: number, projectId?: number): void {
+    if (!this.companies.some((company) => company.id === companyId)) throw new Error(COMPANY_EXISTS_ERROR);
+    const sameName = this.projects.some((item) =>
+      item.id !== projectId && item.companyId === companyId && nameKey(item.name) === nameKey(name));
+    if (sameName) throw new Error(DUPLICATE_PROJECT_ERROR);
+  }
+
+  async createProject(name: string, companyId = DEFAULT_COMPANY_ID): Promise<Project> {
     const normalized = normalizeProjectName(name);
-    if (this.projects.some((project) => project.name.toLowerCase() === normalized.toLowerCase())) {
-      throw new Error('已存在同名项目，请换一个名称');
-    }
-    const project = { id: this.nextProjectId++, name: normalized, createdAt: nowIso() };
+    this.validateProjectCompany(normalized, companyId);
+    const project = { id: this.nextProjectId++, companyId, name: normalized, createdAt: nowIso() };
     this.projects.push(project);
     return { ...project };
   }
 
-  async renameProject(id: number, name: string): Promise<Project> {
-    const normalized = normalizeProjectName(name);
+  async updateProject(id: number, patch: ProjectPatch): Promise<Project> {
+    const name = patch.name === undefined ? undefined : normalizeProjectName(patch.name);
+    if (!isEntityId(id)) throw new Error(PROJECT_EXISTS_ERROR);
+    if (patch.companyId !== undefined && !isEntityId(patch.companyId)) throw new Error(COMPANY_EXISTS_ERROR);
     const project = this.projects.find((item) => item.id === id);
-    if (!project) throw new Error('项目不存在，请重新选择');
-    if (this.projects.some((item) => item.id !== id && item.name.toLowerCase() === normalized.toLowerCase())) {
-      throw new Error('已存在同名项目，请换一个名称');
-    }
-    project.name = normalized;
+    if (!project) throw new Error(PROJECT_EXISTS_ERROR);
+    const nextName = name ?? project.name;
+    const companyId = patch.companyId ?? project.companyId;
+    this.validateProjectCompany(nextName, companyId, id);
+    project.name = nextName;
+    project.companyId = companyId;
     return { ...project };
   }
 
-  async getSelectedProjectId(): Promise<ProjectScope> {
-    const selected = await this.getSetting<ProjectScope>(PROJECT_SELECTION_KEY, DEFAULT_PROJECT_ID);
-    return selected === null || this.projects.some((project) => project.id === selected) ? selected : DEFAULT_PROJECT_ID;
+  async getWorkspaceScope(): Promise<WorkspaceScope> {
+    return readWorkspaceScope(this);
   }
 
-  async selectProject(projectId: ProjectScope): Promise<void> {
-    if (projectId !== null) this.requireProject(projectId);
-    await this.setSetting(PROJECT_SELECTION_KEY, projectId);
+  async setWorkspaceScope(scope: WorkspaceScope): Promise<void> {
+    await writeWorkspaceScope(this, scope);
   }
 
-  private listRaw(start: string, end: string, projectId?: ProjectScope): TaskListRaw {
+  private listRaw(start: string, end: string, scope: WorkspaceScope): TaskListRaw {
+    const projectIds = projectIdsInScope(scope, this.projects);
     const tasks = this.tasks.filter((t) => {
       if (t.deletedAt) return false;
-      if (!matchesProject(t.projectId, projectId)) return false;
+      if (projectIds && !projectIds.has(t.projectId)) return false;
       if (!t.recurrenceType) return t.dueDate >= start && t.dueDate <= end;
       return t.dueDate <= end && (!t.recurrenceEnd || t.recurrenceEnd >= start);
     });
@@ -1580,9 +1734,9 @@ export class MemoryDb implements Db {
     this.settings["lastFailedCheckDate"] = today;
   }
 
-  async listTasks(start: string, end: string, projectId?: ProjectScope): Promise<TaskListItem[]> {
+  async listTasks(start: string, end: string, scope = ALL_WORKSPACE_SCOPE): Promise<TaskListItem[]> {
     this.checkAndMarkFailed();
-    return buildTaskList(this.listRaw(start, end, projectId), start, end);
+    return buildTaskList(this.listRaw(start, end, scope), start, end);
   }
 
   /**
@@ -1590,13 +1744,12 @@ export class MemoryDb implements Db {
    * 不调用 checkAndMarkFailed，也不修改任何任务或子任务状态。
    */
   async getTaskExportSnapshot(options: TaskExportOptions): Promise<TaskExportSnapshot> {
-    this.ensureSeeded();
-    validateTaskExportOptions(options);
+    const projectIds = projectIdsInScope(resolveTaskExportScope(options), this.projects);
     const capturedAt = new Date();
     const today = format(capturedAt, "yyyy-MM-dd");
     const tasks = this.tasks.filter(
       (task) => !task.deletedAt && !task.isCompleted && (!task.recurrenceType || options.includeRecurring)
-        && matchesProject(task.projectId, options.projectId),
+        && (!projectIds || projectIds.has(task.projectId)),
     );
     const taskIds = new Set(tasks.map((task) => task.id));
     const subtasks = this.subtasks.filter((subtask) => taskIds.has(subtask.taskId));
@@ -1615,6 +1768,7 @@ export class MemoryDb implements Db {
         capturedAt: capturedAt.toISOString(),
         today,
         projects: this.projects.map((project) => ({ ...project })),
+        companies: this.companies.map((company) => ({ ...company })),
       },
       options,
     );
@@ -1842,9 +1996,10 @@ export class MemoryDb implements Db {
     });
   }
 
-  async listDeleted(projectId?: ProjectScope): Promise<Task[]> {
+  async listDeleted(scope = ALL_WORKSPACE_SCOPE): Promise<Task[]> {
+    const projectIds = projectIdsInScope(scope, this.projects);
     const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-    return this.tasks.filter((t) => t.deletedAt && t.deletedAt >= cutoff && matchesProject(t.projectId, projectId)).sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? ""));
+    return this.tasks.filter((t) => t.deletedAt && t.deletedAt >= cutoff && (!projectIds || projectIds.has(t.projectId))).sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? ""));
   }
 
   async restore(id: number): Promise<Task> {
@@ -1856,17 +2011,22 @@ export class MemoryDb implements Db {
   }
 
   async purgeTrashed(id: number): Promise<void> {
-    this.tasks = this.tasks.filter((t) => t.id !== id);
-    this.taskOccurrences = this.taskOccurrences.filter((o) => o.taskId !== id);
-    const st = this.subtasks.filter((s) => s.taskId === id);
-    for (const s of st) this.subtaskOccurrences = this.subtaskOccurrences.filter((o) => o.subtaskId !== s.id);
-    this.subtasks = this.subtasks.filter((s) => s.taskId !== id);
+    this.purgeTasks(new Set([id]));
   }
 
-  async emptyTrash(projectId?: ProjectScope): Promise<void> {
-    for (const t of [...this.tasks]) {
-      if (t.deletedAt && matchesProject(t.projectId, projectId)) await this.purgeTrashed(t.id);
-    }
+  private purgeTasks(ids: ReadonlySet<number>): void {
+    if (!ids.size) return;
+    const subtaskIds = new Set(this.subtasks.filter((subtask) => ids.has(subtask.taskId)).map((subtask) => subtask.id));
+    this.tasks = this.tasks.filter((task) => !ids.has(task.id));
+    this.taskOccurrences = this.taskOccurrences.filter((occurrence) => !ids.has(occurrence.taskId));
+    this.subtasks = this.subtasks.filter((subtask) => !ids.has(subtask.taskId));
+    this.subtaskOccurrences = this.subtaskOccurrences.filter((occurrence) => !subtaskIds.has(occurrence.subtaskId));
+  }
+
+  async emptyTrash(scope = ALL_WORKSPACE_SCOPE): Promise<void> {
+    const projectIds = projectIdsInScope(scope, this.projects);
+    const trashed = this.tasks.filter((task) => task.deletedAt && (!projectIds || projectIds.has(task.projectId)));
+    this.purgeTasks(new Set(trashed.map((task) => task.id)));
   }
 
   async listCheckinDefs(): Promise<CheckinDefinition[]> {
@@ -1963,10 +2123,10 @@ export class MemoryDb implements Db {
     return note;
   }
 
-  async completion(range: TimeRange, projectId?: ProjectScope): Promise<import("@/shared/types").CompletionStats> {
+  async completion(range: TimeRange, scope = ALL_WORKSPACE_SCOPE): Promise<import("@/shared/types").CompletionStats> {
     const { start, end } = getDateRange(range);
     const today = todayStr();
-    const raw = this.listRaw(start, end, projectId);
+    const raw = this.listRaw(start, end, scope);
     const occMap = new Map(raw.occurrences.map((o) => [`${o.taskId}:${o.date}`, { isCompleted: o.isCompleted, isFailed: o.isFailed, isSkipped: o.isSkipped }]));
     const recurringItems = raw.tasks.filter((t) => t.recurrenceType).flatMap((t) => expandRecurringStats(t, occMap, start, end, today));
     const all = [
@@ -2005,14 +2165,15 @@ export class MemoryDb implements Db {
       });
   }
 
-  async streakSummary(projectId?: ProjectScope): Promise<StreakData> {
-    return computeStreakFrom(this.tasks.filter((t) => !t.deletedAt && t.dueDate <= todayStr() && matchesProject(t.projectId, projectId)).map((t) => ({ dueDate: t.dueDate, isCompleted: t.isCompleted, isFailed: t.isFailed })));
+  async streakSummary(scope = ALL_WORKSPACE_SCOPE): Promise<StreakData> {
+    const projectIds = projectIdsInScope(scope, this.projects);
+    return computeStreakFrom(this.tasks.filter((t) => !t.deletedAt && t.dueDate <= todayStr() && (!projectIds || projectIds.has(t.projectId))));
   }
 
-  async taskTrend(range: TimeRange, projectId?: ProjectScope): Promise<import("@/shared/types").TaskTrendStats[]> {
+  async taskTrend(range: TimeRange, scope = ALL_WORKSPACE_SCOPE): Promise<import("@/shared/types").TaskTrendStats[]> {
     const { start, end } = getDateRange(range);
     const today = todayStr();
-    const raw = this.listRaw(start, end, projectId);
+    const raw = this.listRaw(start, end, scope);
     return raw.tasks
       .map((task) => {
         let completedCount = 0;
@@ -2098,13 +2259,13 @@ export class MemoryDb implements Db {
 let instance: Db | null = null;
 let initPromise: Promise<Db> | null = null;
 
-export function initDb(): Promise<Db> {
+export function initDb(onTestDataSeeded?: () => void): Promise<Db> {
   if (instance) return Promise.resolve(instance);
   if (!initPromise) {
     initPromise = (async () => {
       if (isTauri) {
         const sqlite = new SqliteDb();
-        await sqlite.connect();
+        await sqlite.connect(onTestDataSeeded);
         instance = sqlite;
       } else {
         instance = new MemoryDb();

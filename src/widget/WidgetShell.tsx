@@ -15,7 +15,8 @@ import { SubtaskInputList, type SubtaskInputItem } from '@/components/tasks/Subt
 import type { Task, CheckinDefinition, CheckinEntry, Priority } from '@shared/types'
 import { ProjectSwitcher } from '@/components/projects/ProjectSwitcher'
 import { TaskProjectField, useNewTaskProject, defaultTaskProjectId } from '@/components/projects/TaskProjectField'
-import { useProjectStore } from '@/store/useProjectStore'
+import { selectScopeMembership, useProjectStore } from '@/store/useProjectStore'
+import { isSameScope, projectIdsInScope } from '@/lib/projects'
 import { useToast } from '@/components/ui/toast'
 
 type ResizeDirection = 'East' | 'North' | 'NorthEast' | 'NorthWest' | 'South' | 'SouthEast' | 'SouthWest' | 'West'
@@ -49,12 +50,16 @@ function isActiveToday(def: CheckinDefinition, today: string): boolean {
 }
 
 export function WidgetShell() {
-  const selectedProjectId = useProjectStore((state) => state.selectedProjectId)
+  const selectedScope = useProjectStore((state) => state.selectedScope)
+  const projects = useProjectStore((state) => state.projects)
+  const scopeMembership = useProjectStore(selectScopeMembership)
   const [projectId, setProjectId] = useNewTaskProject()
   const { addToast } = useToast()
   const loadRequest = useRef(0)
   const today = toDateString(new Date())
-  const [tasks, setTasks] = useState<Task[]>([])
+  const [loadedTasks, setTasks] = useState<Task[]>([])
+  const projectIds = projectIdsInScope(selectedScope, projects)
+  const tasks = projectIds ? loadedTasks.filter((task) => projectIds.has(task.projectId)) : loadedTasks
   const [definitions, setDefinitions] = useState<CheckinDefinition[]>([])
   const [entries, setEntries] = useState<CheckinEntry[]>([])
   const [alwaysOnTop, setAlwaysOnTop] = useState(true)
@@ -72,13 +77,16 @@ export function WidgetShell() {
   const loadData = useCallback(async () => {
     const request = ++loadRequest.current
     const date = toDateString(new Date())
-    const scope = useProjectStore.getState().selectedProjectId
+    const workspace = useProjectStore.getState()
+    const scope = workspace.selectedScope
+    const membership = selectScopeMembership(workspace)
     const [taskList, defs, entryList] = await Promise.all([
       tasksApi.list(date, date, scope),
       checkinsApi.listDefs(),
       checkinsApi.getEntries(date, date),
     ])
-    if (request !== loadRequest.current || scope !== useProjectStore.getState().selectedProjectId) return
+    const current = useProjectStore.getState()
+    if (request !== loadRequest.current || !isSameScope(scope, current.selectedScope) || membership !== selectScopeMembership(current)) return
     setTasks(taskList)
     setDefinitions(defs)
     setEntries(entryList)
@@ -90,9 +98,12 @@ export function WidgetShell() {
     setShowAddForm(false)
     setNewTitle('')
     setNewSubtasks([])
+  }, [selectedScope])
+
+  useEffect(() => {
     void loadData().catch(() => addToast({ title: '读取悬浮窗数据失败，请重试', variant: 'destructive' }))
     return () => { ++loadRequest.current }
-  }, [selectedProjectId, loadData, addToast])
+  }, [selectedScope, scopeMembership, loadData, addToast])
 
   useEffect(() => {
     systemApi.getWidgetPrefs().then((prefs) => {
