@@ -4,15 +4,21 @@
 
 ## 下载与安装
 
-| 平台 | 最新版本 | 文件大小 | 下载链接 |
-| --- | --- | --- | --- |
-| Windows（x64 NSIS 安装包） | **v0.13.0** | 2.21 MiB | [立即下载 v0.13.0 安装包](https://github.com/LilNn999/calendar-tauri/releases/download/v0.13.0/calendar-tauri_0.13.0_x64-setup.exe) |
-| 全部发布版本与更新说明 | Latest | — | [前往 GitHub Releases](https://github.com/LilNn999/calendar-tauri/releases/latest) |
+| 平台 | 格式 / 架构 | 最新版本 | 文件大小 | 下载链接 |
+| --- | --- | --- | --- | --- |
+| **Windows** | x64 NSIS 安装包（`.exe`） | **v0.13.0** | 2.21 MiB | [下载 Windows 安装包](https://github.com/LilNn999/calendar-tauri/releases/download/v0.13.0/calendar-tauri_0.13.0_x64-setup.exe) |
+| **macOS（Apple Silicon）** | M1–M4 芯片（`.dmg`） | **v0.13.0** | 5.49 MiB | [下载 macOS ARM64](https://github.com/LilNn999/calendar-tauri/releases/download/v0.13.0/calendar-tauri_0.13.0_aarch64.dmg) |
+| **macOS（Intel）** | x64 芯片（`.dmg`） | **v0.13.0** | 5.63 MiB | [下载 macOS Intel](https://github.com/LilNn999/calendar-tauri/releases/download/v0.13.0/calendar-tauri_0.13.0_x64.dmg) |
+| **Linux（Debian / Ubuntu）** | x64 安装包（`.deb`） | **v0.13.0** | 3.08 MiB | [下载 Linux .deb](https://github.com/LilNn999/calendar-tauri/releases/download/v0.13.0/calendar-tauri_0.13.0_amd64.deb) |
+| **Linux（通用）** | x64 便携包（`.AppImage`） | **v0.13.0** | 77.93 MiB | [下载 Linux .AppImage](https://github.com/LilNn999/calendar-tauri/releases/download/v0.13.0/calendar-tauri_0.13.0_amd64.AppImage) |
+| **全部历史版本与校验码** | GitHub Releases | Latest | — | [前往 GitHub Releases](https://github.com/LilNn999/calendar-tauri/releases/latest) |
 
-> **校验与升级说明**
-> - `calendar-tauri_0.13.0_x64-setup.exe` SHA256：`1E42DA19C2490AA0D1CF8565380CAAEDBEC7162FB6EBE9AE7800F1C22F81A45D`
-> - 支持直接覆盖升级安装：安装器会自动停止旧进程并清理旧程序目录，**不会删除应用数据目录中的正式数据库 `calendar.db`**；从旧版本升级至 v0.13.0 时，已有项目与任务将自动无损归入「默认公司」。
-> - 首次运行若遇到 Windows SmartScreen 提示，点击「更多信息 → 仍要运行」即可。
+> **各平台安装与升级说明**
+> - **Windows**：支持直接覆盖升级，安装器会自动停止旧进程并清理旧程序目录，**不会删除应用数据目录中的正式数据库 `calendar.db`**；从旧版升级至 v0.13.0 时，已有项目与任务将自动无损归入「默认公司」。首次运行若遇到 SmartScreen 提示，点击「更多信息 → 仍要运行」即可。
+> - **macOS**：当前安装包未附带 Apple 付费开发者签名，拖入「应用程序」后首次打开若提示“已损坏”或“无法验证开发者”，在终端执行一次 `xattr -cr /Applications/日历.app` 后即可正常打开。
+> - **Linux**：`.deb` 可执行 `sudo apt install ./calendar-tauri_0.13.0_amd64.deb` 安装；`.AppImage` 赋予执行权限（`chmod +x`）后即可运行。
+> - **PDF 导出平台说明**：当前原生 PDF 导出基于 Windows WebView2 实现，macOS / Linux 端暂提示仅支持 Windows 版，其余日历、公司/项目层级、打卡、备注、统计与悬浮窗功能三端完整可用。
+> - **多平台自动构建**：仓库已配置 [.github/workflows/release.yml](.github/workflows/release.yml)，推送 `v*` 标签或手动触发工作流即可由 GitHub Actions 自动编译并上传三端安装包。
 
 ## 界面预览
 
