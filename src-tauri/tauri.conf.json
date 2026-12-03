@@ -56,9 +56,6 @@
         "compression": "lzma",
         "installerHooks": "./windows/installer-hooks.nsh"
       },
-      "wix": {
-        "language": "zh-CN"
-      },
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
       }

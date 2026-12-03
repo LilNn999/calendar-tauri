@@ -49,7 +49,7 @@ jobs:
           fi
           MATRIX=$(SCOPE="${SCOPE}" node -e '
             const items = [
-              { platform: "windows-x64", os: "windows-latest", target: "x86_64-pc-windows-msvc", bundles: "nsis,msi" },
+              { platform: "windows-x64", os: "windows-latest", target: "x86_64-pc-windows-msvc", bundles: "nsis" },
               { platform: "windows-arm64", os: "windows-11-arm", target: "aarch64-pc-windows-msvc", bundles: "nsis" },
             ];
             if (process.env.SCOPE !== "windows-only") {
@@ -147,69 +147,27 @@ jobs:
             gh release upload "${TAG}" "${STAGE}/calendar-tauri_${VERSION}_amd64.deb#日历 ${TAG} Linux (Debian/Ubuntu .deb)" --clobber
           fi
 
-      - name: 规范化文件名并上传至 Release（Windows x64：NSIS / MSI / 绿色便携版）
-        if: matrix.platform == 'windows-x64'
+      - name: 规范化文件名并上传至 Release（Windows x64 / ARM64：NSIS）
+        if: matrix.platform == 'windows-x64' || matrix.platform == 'windows-arm64'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
           TARGET: ${{ matrix.target }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $releaseDir = "src-tauri/target/$env:TARGET/release"
-          $bundleDir = "$releaseDir/bundle"
-
-          $nsis = Get-ChildItem -Path "$bundleDir/nsis" -Filter '*-setup.exe' | Select-Object -First 1
-          $msi = Get-ChildItem -Path "$bundleDir/msi" -Filter '*.msi' | Select-Object -First 1
-          $exe = Get-Item -LiteralPath "$releaseDir/calendar-tauri.exe"
-          if (-not $nsis) { throw "未找到 Windows x64 NSIS 安装包" }
-          if (-not $msi) { throw "未找到 Windows x64 MSI 安装包" }
-
-          $nsisStage = Join-Path $env:RUNNER_TEMP "calendar-tauri_$($env:VERSION)_x64-setup.exe"
-          $msiStage = Join-Path $env:RUNNER_TEMP "calendar-tauri_$($env:VERSION)_x64.msi"
-          $portableDir = Join-Path $env:RUNNER_TEMP "portable-x64"
-          $portableZip = Join-Path $env:RUNNER_TEMP "calendar-tauri_$($env:VERSION)_x64-portable.zip"
-
-          Copy-Item -LiteralPath $nsis.FullName -Destination $nsisStage -Force
-          Copy-Item -LiteralPath $msi.FullName -Destination $msiStage -Force
-
-          New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
-          Copy-Item -LiteralPath $exe.FullName -Destination (Join-Path $portableDir "日历.exe") -Force
-          $readmeLines = @(
-            "日历 Calendar v$($env:VERSION) — Windows x64 免安装绿色版",
-            "",
-            "1. 直接双击「日历.exe」即可运行，无需安装，也不写入卸载注册表。",
-            "2. 需要 Windows 10/11 自带的 Microsoft Edge WebView2 Runtime。",
-            "3. 所有日历、任务、打卡与备注数据均保存在本机用户目录：",
-            "   %APPDATA%\com.calendar.desktop\calendar.db",
-            "   与安装版共用同一数据目录，随时可无缝切换或覆盖升级。"
-          )
-          [System.IO.File]::WriteAllText((Join-Path $portableDir "使用说明.txt"), ($readmeLines -join "`r`n"), [System.Text.UTF8Encoding]::new($false))
-          if (Test-Path $portableZip) { Remove-Item -LiteralPath $portableZip -Force }
-          Compress-Archive -Path "$portableDir\*" -DestinationPath $portableZip -CompressionLevel Optimal
-
-          gh release upload $env:TAG `
-            "${nsisStage}#日历 $($env:TAG) Windows x64 安装包 (.exe)" `
-            "${msiStage}#日历 $($env:TAG) Windows x64 企业安装包 (.msi)" `
-            "${portableZip}#日历 $($env:TAG) Windows x64 绿色免安装版 (.zip)" `
-            --clobber
-
-      - name: 规范化文件名并上传至 Release（Windows ARM64：NSIS / 绿色便携版）
-        if: matrix.platform == 'windows-arm64'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-          TARGET: ${{ matrix.target }}
+          PLATFORM: ${{ matrix.platform }}
         run: |
           $ErrorActionPreference = 'Stop'
           $releaseDir = "src-tauri/target/$env:TARGET/release"
           $nsis = Get-ChildItem -Path "$releaseDir/bundle/nsis" -Filter '*-setup.exe' | Select-Object -First 1
-          if (-not $nsis) { throw "未找到 Windows ARM64 NSIS 安装包" }
-          $nsisStage = Join-Path $env:RUNNER_TEMP "calendar-tauri_$($env:VERSION)_arm64-setup.exe"
-          Copy-Item -LiteralPath $nsis.FullName -Destination $nsisStage -Force
-          gh release upload $env:TAG `
-            "${nsisStage}#日历 $($env:TAG) Windows ARM64 安装包 (.exe)" `
-            --clobber
+          if (-not $nsis) { throw "未找到 Windows ($env:PLATFORM) NSIS 安装包" }
+          if ($env:PLATFORM -eq 'windows-arm64') {
+            $fileName = "calendar-tauri_$($env:VERSION)_arm64-setup.exe"
+            $label = "日历 $($env:TAG) Windows ARM64 安装包 (.exe)"
+          } else {
+            $fileName = "calendar-tauri_$($env:VERSION)_x64-setup.exe"
+            $label = "日历 $($env:TAG) Windows x64 安装包 (.exe)"
+          }
+          $stage = Join-Path $env:RUNNER_TEMP $fileName
+          Copy-Item -LiteralPath $nsis.FullName -Destination $stage -Force
+          gh release upload $env:TAG "${stage}#${label}" --clobber
