@@ -621,3 +621,21 @@
 - 模板校验：生成的 `installer.nsi` 对比打包前备份的 0.12.1 基线仅 3 行预期变化——`VERSION`（0.12.1 → 0.13.0）、`VERSIONWITHBUILD`（0.12.1.0 → 0.13.0.0）、`ESTIMATEDSIZE`（5279 → 5294 KiB）；其余内容完全一致，覆盖升级默认项、带版本窗口标题与 `NSIS_HOOK_PREINSTALL` 均保持。
 - 数据检查：`dist` 无 `.db`/`.sqlite`/`.sqlite3` 文件，`bundle.resources` 未配置；安装包不携带数据库或用户数据。
 - 注意事项：安装包与测试窗口均未由代理启动，正在运行的正式版进程未受影响；由用户自行双击 `安装包/日历_0.13.0_x64-setup.exe` 覆盖升级安装。
+
+## 2026-12-05 0.13.1 正式版
+
+- 时间：2026-12-05 19:52:00（北京时间，完成正式安装包交付与校验）。
+- 分支：`feat/company-hierarchy`；发布源码提交：`aebdf6c38fb7bf67b104772b80208957bed6680d`（`release: 0.13.1 修复悬浮窗跨天停留在前一天`），构建记录另行提交，并快进同步至 GitHub `main` 与标签 `v0.13.1`。
+- 版本：`0.13.1`（纯修复，按规范递增修订号；`package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`、`src/data/whatsNew.ts`、`CHANGELOG.md`、`README.md` 同步一致）。
+- 命令：`npm test`；`npm run build`；`cargo test --manifest-path src-tauri/Cargo.toml`；`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`；`npm run tauri build`；`node scripts/check-test-build-stale.mjs`。
+- 正式构建：成功，退出码 0，前端生产构建 5.25 秒，Cargo release 编译 2 分 23 秒，总耗时 159.84 秒，NSIS 打包成功。
+- 安装包源文件：`src-tauri/target/release/bundle/nsis/日历_0.13.1_x64-setup.exe`。
+- 已交付：`安装包/日历_0.13.1_x64-setup.exe`，2,321,973 bytes（约 2.21 MiB）。
+- SHA256：`0C081397DE94A0209C84449B419F8EAE9963CFA35AD6026DB73AD5F70101C4D5`；源文件与交付副本一致，Windows 文件版本与产品版本均为 `0.13.1`。
+- 测试版主程序：`src-tauri/target/release/calendar-tauri.exe`，5,422,080 bytes（约 5.17 MiB），Windows 文件版本与产品版本均为 `0.13.1`，SHA256 `CAEC0D6D323D43F3354F906E896F084FB3087BC6313145A9EF5CF0C4F090E57C`；`node scripts/check-test-build-stale.mjs` 输出 `0`。
+- 本次改动：修复桌面悬浮窗跨天后仍停留在前一天的问题；新增 `src/lib/local-day.ts` 跨天监听与日期工具（本地午夜精准定时 + 30 秒周期兜底与重校 + `focus` / `visibilitychange` 监听 + 草稿日期同步），改造 `src/widget/WidgetShell.tsx` 将标题、任务、进度与打卡收敛至带日期戳的统一状态，跨天时清空旧完成反馈并重置列表/打卡状态、拦截过期日期写入、保留正在编辑的自定义日程日期；新增 `src/lib/local-day.test.ts` 10 项单元测试。
+- 公告：在 `src/data/whatsNew.ts` 新增 0.13.1 版本公告（3 条修复说明），保留全部历史版本公告。
+- 验证：前端 `npm test` 164/164 通过，Rust `cargo test` 19/19 通过，`cargo fmt --check` 通过，`npm run build` 无错误；跨午夜与休眠唤醒路径由单元测试通过模拟时钟与窗口事件验证，实机跨天与安装升级待用户复验。
+- 模板校验：生成的 `installer.nsi`（945 行）对比打包前备份的 0.13.0 基线仅 3 行预期变化——`VERSION`（0.13.0 → 0.13.1）、`VERSIONWITHBUILD`（0.13.0.0 → 0.13.1.0）、`ESTIMATEDSIZE`（5294 → 5295 KiB）；其余 942 行完全一致，覆盖升级默认项、带版本窗口标题与 `NSIS_HOOK_PREINSTALL` 均保持。
+- 数据检查：`dist` 无 `.db`/`.sqlite`/`.sqlite3` 文件，`bundle.resources` 未配置；安装包不携带数据库或用户数据。
+- 注意事项：安装包与测试窗口均未由代理启动，正在运行的正式版进程（`D:\日历\calendar-tauri.exe`）未受影响；由用户自行双击 `安装包/日历_0.13.1_x64-setup.exe` 覆盖升级安装。
