@@ -5,6 +5,7 @@ import { systemApi } from '@/api'
 import { WidgetTaskList } from './WidgetTaskList'
 import { WidgetCheckinRow } from './WidgetCheckinRow'
 import { toDateString, checkinActiveOn } from '@/lib/utils'
+import { resolveDraftDate, watchLocalDay } from '@/lib/local-day'
 import { isTauri } from '@/lib/db'
 import { tasksApi, checkinsApi } from '@/api'
 import { IPC } from '@shared/ipc-channels'
@@ -20,6 +21,13 @@ import { isSameScope, projectIdsInScope } from '@/lib/projects'
 import { useToast } from '@/components/ui/toast'
 
 type ResizeDirection = 'East' | 'North' | 'NorthEast' | 'NorthWest' | 'South' | 'SouthEast' | 'SouthWest' | 'West'
+
+interface WidgetDayData {
+  date: string
+  tasks: Task[]
+  definitions: CheckinDefinition[]
+  entries: CheckinEntry[]
+}
 
 // 悬浮窗边缘/角部缩放手柄（配合 Rust 侧 resizable(true)）
 const RESIZE_HANDLES: Array<{ dir: ResizeDirection; className: string }> = [
@@ -55,55 +63,78 @@ export function WidgetShell() {
   const scopeMembership = useProjectStore(selectScopeMembership)
   const [projectId, setProjectId] = useNewTaskProject()
   const { addToast } = useToast()
-  const loadRequest = useRef(0)
-  const today = toDateString(new Date())
-  const [loadedTasks, setTasks] = useState<Task[]>([])
+  const activeLoad = useRef<{ date: string } | null>(null)
+  const [today, setToday] = useState(() => toDateString(new Date()))
+  const todayRef = useRef(today)
+  const [dayData, setDayData] = useState<WidgetDayData | null>(null)
+  const currentData = dayData?.date === today ? dayData : null
+  const loadedTasks = currentData?.tasks ?? []
   const projectIds = projectIdsInScope(selectedScope, projects)
   const tasks = projectIds ? loadedTasks.filter((task) => projectIds.has(task.projectId)) : loadedTasks
-  const [definitions, setDefinitions] = useState<CheckinDefinition[]>([])
-  const [entries, setEntries] = useState<CheckinEntry[]>([])
   const [alwaysOnTop, setAlwaysOnTop] = useState(true)
   const [opacity, setOpacity] = useState(95)
   const [showOpacitySlider, setShowOpacitySlider] = useState(false)
-  const [showAddForm, setShowAddForm] = useState(false)
+  const [{ open: showAddForm, date: newDate }, setAddForm] = useState({ open: false, date: today })
   const [newTitle, setNewTitle] = useState('')
-  const [newDate, setNewDate] = useState(today)
   const [newPriority, setNewPriority] = useState<Priority>('none')
   const [newSubtasks, setNewSubtasks] = useState<SubtaskInputItem[]>([])
   const [saving, setSaving] = useState(false)
   // 完成反馈宽限期：刚勾选完成的任务先原地停留播放动画，再沉底
   const [justCompleted, setJustCompleted] = useState<Set<string>>(new Set())
 
-  const loadData = useCallback(async () => {
-    const request = ++loadRequest.current
+  const loadData = useCallback(async function loadCurrentDay(onlyIfIdle = false): Promise<void> {
     const date = toDateString(new Date())
+    const previousDay = todayRef.current
+    if (date !== previousDay) {
+      todayRef.current = date
+      setToday(date)
+      setDayData(null)
+      setJustCompleted(new Set())
+      setAddForm((form) => ({
+        ...form,
+        date: resolveDraftDate(form.open ? form.date : undefined, previousDay, date),
+      }))
+    }
+
+    if (onlyIfIdle && activeLoad.current?.date === date) return
+    const request = { date }
+    activeLoad.current = request
     const workspace = useProjectStore.getState()
     const scope = workspace.selectedScope
     const membership = selectScopeMembership(workspace)
-    const [taskList, defs, entryList] = await Promise.all([
-      tasksApi.list(date, date, scope),
-      checkinsApi.listDefs(),
-      checkinsApi.getEntries(date, date),
-    ])
-    const current = useProjectStore.getState()
-    if (request !== loadRequest.current || !isSameScope(scope, current.selectedScope) || membership !== selectScopeMembership(current)) return
-    setTasks(taskList)
-    setDefinitions(defs)
-    setEntries(entryList)
-  }, [])
+    try {
+      const [tasks, definitions, entries] = await Promise.all([
+        tasksApi.list(date, date, scope),
+        checkinsApi.listDefs(),
+        checkinsApi.getEntries(date, date),
+      ])
+      if (activeLoad.current !== request) return
+      // 请求期间也可能跨天，丢弃结果并立即读取新一天的数据。
+      if (date !== toDateString(new Date())) return loadCurrentDay()
+      const current = useProjectStore.getState()
+      if (!isSameScope(scope, current.selectedScope) || membership !== selectScopeMembership(current)) return
+      setDayData({ date, tasks, definitions, entries })
+    } catch {
+      if (activeLoad.current !== request) return
+      if (date !== toDateString(new Date())) return loadCurrentDay()
+      addToast({ title: '读取悬浮窗数据失败，请重试', variant: 'destructive' })
+    } finally {
+      if (activeLoad.current === request) activeLoad.current = null
+    }
+  }, [addToast])
 
   useEffect(() => {
-    setTasks([])
+    setDayData((data) => data && { ...data, tasks: [] })
     setJustCompleted(new Set())
-    setShowAddForm(false)
+    setAddForm({ open: false, date: todayRef.current })
     setNewTitle('')
     setNewSubtasks([])
   }, [selectedScope])
 
   useEffect(() => {
-    void loadData().catch(() => addToast({ title: '读取悬浮窗数据失败，请重试', variant: 'destructive' }))
-    return () => { ++loadRequest.current }
-  }, [selectedScope, scopeMembership, loadData, addToast])
+    void loadData()
+    return () => { activeLoad.current = null }
+  }, [selectedScope, scopeMembership, loadData])
 
   useEffect(() => {
     systemApi.getWidgetPrefs().then((prefs) => {
@@ -129,8 +160,17 @@ export function WidgetShell() {
   }, [])
 
   useEffect(() => {
-    const unsub = window.electronAPI.on(IPC.PUSH_WIDGET_DATA_REFRESH, () => { void loadData().catch(() => {}) })
-    return () => unsub()
+    const refresh = () => { void loadData() }
+    const unsubscribe = window.electronAPI.on(IPC.PUSH_WIDGET_DATA_REFRESH, refresh)
+    const stopWatching = watchLocalDay({
+      getObservedDay: () => todayRef.current,
+      onDayChange: refresh,
+      onSameDayVisible: () => { void loadData(true) },
+    })
+    return () => {
+      stopWatching()
+      unsubscribe()
+    }
   }, [loadData])
 
   // 窗口移动/缩放时持久化偏好（Tauri 环境）
@@ -156,15 +196,6 @@ export function WidgetShell() {
     }
   }, [])
 
-  // 窗口从隐藏恢复可见时重新加载（document.visibilityState 变化）
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void loadData().catch(() => {})
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [loadData])
-
   const toggleAlwaysOnTop = async () => {
     const next = !alwaysOnTop
     setAlwaysOnTop(next)
@@ -176,17 +207,35 @@ export function WidgetShell() {
     await systemApi.setOpacity(v / 100)
   }
 
+  const getActionDate = () => {
+    const date = toDateString(new Date())
+    if (date !== todayRef.current) void loadData()
+    return date
+  }
+
+  const updateDayTasks = (date: string, update: (tasks: Task[]) => Task[]) => {
+    setDayData((data) => data?.date === date ? { ...data, tasks: update(data.tasks) } : data)
+  }
+
   const handleTaskToggle = async (id: number, completed: boolean, dueDate: string, isRecurring?: boolean) => {
+    if (dueDate !== getActionDate()) return
     const isFailed = completed ? false : undefined
-    if (isRecurring) {
-      await tasksApi.updateOccurrence(id, dueDate, { isCompleted: completed, isFailed })
-    } else {
-      await tasksApi.update(id, { isCompleted: completed, isFailed })
+    try {
+      if (isRecurring) {
+        await tasksApi.updateOccurrence(id, dueDate, { isCompleted: completed, isFailed })
+      } else {
+        await tasksApi.update(id, { isCompleted: completed, isFailed })
+      }
+    } catch {
+      addToast({ title: '更新任务状态失败，请重试', variant: 'destructive' })
+      return
     }
+    if (dueDate !== getActionDate()) return
+
     const feedbackKey = `${id}-${dueDate}`
     if (completed) {
       // 完成母任务：子任务一并划掉显示完成（仅展示层联动，不改动数据库子任务状态）
-      setTasks((prev) =>
+      updateDayTasks(dueDate, (prev) =>
         prev.map((t) =>
           t.id === id && t.dueDate === dueDate
             ? {
@@ -201,6 +250,7 @@ export function WidgetShell() {
       setJustCompleted((prev) => new Set(prev).add(feedbackKey))
       window.setTimeout(() => {
         setJustCompleted((prev) => {
+          if (!prev.has(feedbackKey)) return prev
           const next = new Set(prev)
           next.delete(feedbackKey)
           return next
@@ -223,8 +273,15 @@ export function WidgetShell() {
   }
 
   const handleSubtaskToggle = async (subtaskId: number, date: string, completed: boolean) => {
-    await tasksApi.toggleSubtask(subtaskId, date, completed)
-    setTasks((prev) =>
+    if (date !== getActionDate()) return
+    try {
+      await tasksApi.toggleSubtask(subtaskId, date, completed)
+    } catch {
+      addToast({ title: '更新子任务状态失败，请重试', variant: 'destructive' })
+      return
+    }
+    if (date !== getActionDate()) return
+    updateDayTasks(date, (prev) =>
       prev.map((t) =>
         t.dueDate === date
           ? {
@@ -239,35 +296,42 @@ export function WidgetShell() {
   }
 
   const handleCheckinChange = async (defId: number, value: string) => {
-    await checkinsApi.upsertEntry({ definitionId: defId, entryDate: today, value })
-    setEntries((prev) => {
-      const idx = prev.findIndex((e) => e.definitionId === defId && e.entryDate === today)
-      if (idx >= 0) {
-        const next = [...prev]
-        next[idx] = { ...next[idx], value }
-        return next
-      }
-      return [...prev, { id: Date.now(), definitionId: defId, entryDate: today, value, updatedAt: new Date().toISOString() }]
-    })
+    const date = getActionDate()
+    // 旧日期的控件值可能与当天记录不同，先刷新后再接受当天的操作。
+    if (date !== today) return
+    try {
+      const entry = await checkinsApi.upsertEntry({ definitionId: defId, entryDate: date, value })
+      if (date !== getActionDate()) return
+      setDayData((data) => {
+        if (data?.date !== date) return data
+        const entries = [...data.entries]
+        const index = entries.findIndex((item) => item.definitionId === defId)
+        if (index === -1) entries.push(entry)
+        else entries[index] = entry
+        return { ...data, entries }
+      })
+    } catch {
+      addToast({ title: '保存打卡失败，请重试', variant: 'destructive' })
+    }
   }
 
   const handleCreateTask = async () => {
     const title = newTitle.trim()
     if (!title || saving) return
+    const dueDate = resolveDraftDate(newDate, today, getActionDate())
     setSaving(true)
     try {
       await tasksApi.create({
         projectId,
         title,
         priority: newPriority,
-        dueDate: newDate,
+        dueDate,
         subtasks: newSubtasks.map((s) => s.title.trim()).filter(Boolean),
       })
       setNewTitle('')
-      setNewDate(today)
       setNewPriority('none')
       setNewSubtasks([])
-      setShowAddForm(false)
+      setAddForm({ open: false, date: todayRef.current })
       // 重新拉取本地列表；主窗口由 TASKS_CREATE 的刷新信号同步
       await loadData()
     } catch (error) {
@@ -277,7 +341,7 @@ export function WidgetShell() {
     }
   }
 
-  const activeDefinitions = definitions.filter((d) => isActiveToday(d, today))
+  const activeDefinitions = currentData?.definitions.filter((d) => isActiveToday(d, today)) ?? []
   const completedCount = tasks.filter((t) => t.isCompleted).length
   const progress = tasks.length > 0 ? (completedCount / tasks.length) * 100 : 0
 
@@ -428,7 +492,7 @@ export function WidgetShell() {
               <input
                 type="date"
                 value={newDate}
-                onChange={(e) => setNewDate(e.target.value || today)}
+                onChange={(e) => setAddForm({ open: true, date: e.target.value || getActionDate() })}
                 className="control-inset h-7 flex-1 rounded-lg px-1.5 text-[11px] outline-none focus:ring-1 focus:ring-ring"
               />
               <select
@@ -445,7 +509,7 @@ export function WidgetShell() {
             <SubtaskInputList value={newSubtasks} onChange={setNewSubtasks} />
             <div className="flex items-center justify-end gap-1.5">
               <button
-                onClick={() => setShowAddForm(false)}
+                onClick={() => setAddForm({ open: false, date: getActionDate() })}
                 className="control-raised flex items-center gap-1 rounded-full px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
               >
                 <X className="h-3 w-3" /> 取消
@@ -461,21 +525,27 @@ export function WidgetShell() {
           </div>
         ) : (
           <button
-            onClick={() => { setProjectId(defaultTaskProjectId()); setShowAddForm(true) }}
+            onClick={() => {
+              setProjectId(defaultTaskProjectId())
+              setAddForm({ open: true, date: getActionDate() })
+            }}
             className="flex-shrink-0 flex items-center justify-center gap-1 rounded-full border border-dashed border-border-subtle text-[11px] text-muted-foreground hover:text-foreground hover:border-primary/50 hover:bg-surface-hover py-1 transition-colors"
           >
             <Plus className="h-3 w-3" /> 添加日程
           </button>
         )}
 
-        <WidgetTaskList tasks={sortedTasks} onToggle={handleTaskToggle} onSubtaskToggle={handleSubtaskToggle} />
+        {currentData && (
+          <WidgetTaskList key={today} tasks={sortedTasks} onToggle={handleTaskToggle} onSubtaskToggle={handleSubtaskToggle} />
+        )}
 
-        {activeDefinitions.length > 0 && (
+        {currentData && activeDefinitions.length > 0 && (
           <>
             <div className="h-px bg-border-subtle" />
             <WidgetCheckinRow
+              key={today}
               definitions={activeDefinitions}
-              entries={entries}
+              entries={currentData.entries}
               onChange={handleCheckinChange}
             />
           </>

@@ -8,6 +8,15 @@ export interface VersionNote {
 /** 更新历史（最新版本在最前） */
 export const VERSION_NOTES: VersionNote[] = [
   {
+    version: '0.13.1',
+    date: '2026-12-05',
+    fixes: [
+      '修复悬浮窗跨天后仍停留在前一天的问题',
+      '午夜、休眠唤醒及恢复可见时自动同步当日任务与打卡',
+      '跨天时保留正在编辑的自定义日程日期，避免误写旧日期',
+    ],
+  },
+  {
     version: '0.13.0',
     date: '2026-12-02',
     features: [
