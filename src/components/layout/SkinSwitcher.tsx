@@ -3,7 +3,7 @@ import * as Popover from '@radix-ui/react-popover'
 import { Shirt, Sun, Moon, Monitor, Check, type LucideIcon } from 'lucide-react'
 import { motion } from '@/lib/motion'
 import { useTheme, type Theme } from '@/lib/theme'
-import { SKIN_OPTIONS, type Skin } from '@/lib/skin'
+import { SKIN_OPTIONS } from '@/lib/skin'
 import { cn } from '@/lib/utils'
 
 const THEME_OPTIONS: Array<{ value: Theme; label: string; icon: LucideIcon }> = [
@@ -11,15 +11,6 @@ const THEME_OPTIONS: Array<{ value: Theme; label: string; icon: LucideIcon }> = 
   { value: 'dark', label: '深色', icon: Moon },
   { value: 'system', label: '跟随系统', icon: Monitor },
 ]
-
-const SKIN_PREVIEWS: Record<Skin, string> = {
-  minimal: 'linear-gradient(135deg, #ffffff 45%, #14161a 46%)',
-  neu: 'linear-gradient(135deg, #fbfdff 0%, #e3e9f2 48%, #cbd3e0 52%, #e3e9f2 100%)',
-  'warm-wood': 'linear-gradient(135deg, #3a2818 0%, #c8a87e 48%, #f8f1e0 50%, #3a2818 100%)',
-  cny: 'linear-gradient(135deg, #a02c2c 0%, #c02c38 48%, #f4e8cd 50%, #d9bd82 100%)',
-  press: 'linear-gradient(135deg, #1a1a1a 0%, #4a463c 48%, #f9f7f1 50%, #b3261e 100%)',
-  vapor: 'linear-gradient(135deg, #1b0b2e 0%, #ff71ce 48%, #01cdfe 52%, #5b2a8c 100%)',
-}
 
 export function SkinSwitcher() {
   const { theme, setTheme, skin, setSkin } = useTheme()
@@ -30,7 +21,7 @@ export function SkinSwitcher() {
       <Popover.Trigger asChild>
         <button
           aria-expanded={open}
-          className="h-8 w-8 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-accent transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0"
+          className="surface-action h-8 w-8 flex items-center justify-center rounded-full transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0"
           title="换肤与外观"
         >
           <Shirt className="h-4 w-4" />
@@ -60,7 +51,7 @@ export function SkinSwitcher() {
                       className={cn(
                         'flex flex-col items-center gap-1 rounded-xl border py-2 text-[11px] font-medium transition-all',
                         theme === value
-                          ? 'control-raised text-primary ring-1 ring-primary/30'
+                          ? 'control-raised text-action-foreground ring-1 ring-primary/30'
                           : 'border border-border-subtle text-muted-foreground hover:border-primary/40 hover:text-foreground'
                       )}
                     >
@@ -83,13 +74,13 @@ export function SkinSwitcher() {
                         className={cn(
                           'flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-left transition-all',
                           selected
-                            ? 'control-raised text-primary ring-1 ring-primary/30'
+                            ? 'control-raised text-action-foreground ring-1 ring-primary/30'
                             : 'border border-border-subtle text-muted-foreground hover:border-primary/40 hover:text-foreground hover:bg-accent/60'
                         )}
                       >
                         <span
                           className="h-6 w-6 shrink-0 rounded-lg border border-border-subtle"
-                          style={{ background: SKIN_PREVIEWS[option.value] }}
+                          style={{ backgroundImage: `var(--skin-preview-${option.value})` }}
                         />
                         <span className="flex-1 text-[11px] font-medium leading-tight">{option.label}</span>
                         {selected && <Check className="h-3 w-3 shrink-0" />}

@@ -90,9 +90,9 @@ export function WeekView({ definitions, onDayClick, onTaskToggle, onTaskClick, o
                     isToday
                       ? 'bg-primary text-primary-foreground shadow-raised'
                       : isSelected
-                        ? 'bg-primary/10 text-primary font-semibold ring-1 ring-primary/20'
+                        ? 'bg-primary/10 text-action-foreground font-semibold ring-1 ring-primary/20'
                         : dayState === 'outside'
-                          ? 'text-muted-foreground/50'
+                          ? 'text-muted-foreground'
                           : 'text-foreground'
                   )}>
                     {date.getDate()}
@@ -100,12 +100,12 @@ export function WeekView({ definitions, onDayClick, onTaskToggle, onTaskClick, o
                 </div>
                 <div className="flex items-center gap-0.5">
                   {noteContent && (
-                    <div title={noteContent} className="h-5 w-5 flex items-center justify-center rounded-full text-warning">
+                    <div title={noteContent} className="h-5 w-5 flex items-center justify-center rounded-full text-warning-fg">
                       <FileText className="h-3 w-3" />
                     </div>
                   )}
                   <button
-                    className="opacity-0 group-hover:opacity-100 h-5 w-5 flex items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"
+                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 h-5 w-5 flex items-center justify-center rounded-full text-muted-foreground hover:text-action-foreground hover:bg-primary/10 transition-all"
                     onClick={(e) => { e.stopPropagation(); setSidebarOpen(true, dateStr) }}
                   >
                     <Plus className="h-3 w-3" />
@@ -147,7 +147,7 @@ export function WeekView({ definitions, onDayClick, onTaskToggle, onTaskClick, o
                 {/* 备注内容直接展示（周视图空间充足） */}
                 {noteContent && (
                   <div className="mt-0.5 mx-0.5 px-2 py-1 rounded-md bg-warning/10 border border-warning/25">
-                    <p className="text-[10px] text-warning leading-relaxed line-clamp-3">
+                    <p className="text-[10px] text-warning-fg leading-relaxed line-clamp-3">
                       {noteContent}
                     </p>
                   </div>

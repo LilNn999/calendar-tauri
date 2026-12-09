@@ -33,8 +33,10 @@ function resolve(theme: Theme): 'light' | 'dark' {
 
 function applyClass(theme: Theme) {
   const root = document.documentElement
+  const resolvedTheme = resolve(theme)
   root.classList.remove('light', 'dark')
-  root.classList.add(resolve(theme))
+  root.classList.add(resolvedTheme)
+  root.style.colorScheme = resolvedTheme
 }
 
 function applySkinClass(skin: Skin) {

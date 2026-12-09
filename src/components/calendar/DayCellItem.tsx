@@ -187,12 +187,12 @@ export function TaskItemRow({ task, onToggle, onClick, compact, onMarkComplete, 
             : isFailed
             ? 'bg-task-failed-bg border-task-failed-bar text-task-failed-fg hover:border-warning hover:bg-warning/10'
             : isHighPending
-            ? 'border-task-high-fg/70 bg-task-high-fg/10 hover:border-task-high-fg group-hover:border-task-high-fg'
-            : 'border-muted-foreground/40 dark:border-muted-foreground/80 dark:bg-muted/25 hover:border-primary group-hover:border-primary/70'
+            ? 'border-task-high-fg bg-task-high-fg/10 hover:border-task-high-fg group-hover:border-task-high-fg'
+            : 'border-current dark:bg-muted/25'
         )}
         onClick={handleCheckboxClick}
       >
-        {task.isCompleted && <Check className={cn('h-2 w-2 text-white', justCompleted && 'task-check-pop')} strokeWidth={3.5} />}
+        {task.isCompleted && <Check className={cn('h-2 w-2 text-success-foreground', justCompleted && 'task-check-pop')} strokeWidth={3.5} />}
         {isFailed && <X className="h-2 w-2 text-task-failed-fg" strokeWidth={3.5} />}
       </button>
 
@@ -221,7 +221,7 @@ export function TaskItemRow({ task, onToggle, onClick, compact, onMarkComplete, 
       {/* 循环标记 */}
       <TaskProjectBadge projectId={task.projectId} compact={compact} />
       {task.isRecurring && (
-        <RotateCcw className={cn('shrink-0 h-2.5 w-2.5 opacity-60', getTaskFg(task), !compact && 'mt-1')} />
+        <RotateCcw className={cn('shrink-0 h-2.5 w-2.5', getTaskFg(task), !compact && 'mt-1')} />
       )}
 
       {/* 占位符，菜单通过 portal 渲染到 body，避免 overflow 截断 */}
@@ -280,7 +280,7 @@ export function TaskItemRow({ task, onToggle, onClick, compact, onMarkComplete, 
           {(task.priority !== 'none' || task.isRecurring) && (
             <div className="flex flex-wrap items-center gap-2 mt-1.5 pt-1.5 border-t border-border-subtle">
               {task.priority !== 'none' && (
-                <span className={cn('font-medium', PRIORITY_CONFIG[task.priority].color)}>
+                <span className={cn('rounded-md px-1.5 py-0.5 font-medium', PRIORITY_CONFIG[task.priority].color, PRIORITY_CONFIG[task.priority].background)}>
                   {PRIORITY_CONFIG[task.priority].label}优先级
                 </span>
               )}
@@ -329,7 +329,7 @@ export function TaskItemRow({ task, onToggle, onClick, compact, onMarkComplete, 
                       : 'border-current bg-current/10 group-hover/sub:border-current'
                   )}
                 >
-                  {st.isCompleted && <Check className={cn('h-2 w-2 text-white', subCelebrating.has(st.id) && 'task-check-pop')} strokeWidth={3.5} />}
+                  {st.isCompleted && <Check className={cn('h-2 w-2 text-success-foreground', subCelebrating.has(st.id) && 'task-check-pop')} strokeWidth={3.5} />}
                 </span>
                 <span
                   className={cn(
@@ -370,8 +370,8 @@ export function CheckinPreviewRow({ definition, entry, compact, onClick }: Check
           className={cn(
             'shrink-0 h-[18px] w-[18px] rounded-full border-2 flex items-center justify-center',
             val
-              ? 'bg-success border-success text-white'
-              : 'border-muted-foreground/40'
+              ? 'bg-success border-success text-success-foreground'
+              : 'border-current'
           )}
           title={val ? '已打卡' : '未打卡'}
         >
@@ -379,10 +379,10 @@ export function CheckinPreviewRow({ definition, entry, compact, onClick }: Check
         </span>
       )
     }
-    if (!entry) return <span className="text-[10px] text-muted-foreground/40 font-medium">待打卡</span>
+    if (!entry) return <span className="text-[10px] text-muted-foreground font-medium">待打卡</span>
     if (definition.type === 'numeric') {
       return (
-        <span className="text-[10px] font-bold text-primary">
+        <span className="text-[10px] font-bold text-action-foreground">
           {entry.value}{definition.unit ? <span className="font-normal text-muted-foreground ml-0.5">{definition.unit}</span> : null}
         </span>
       )
@@ -401,7 +401,7 @@ export function CheckinPreviewRow({ definition, entry, compact, onClick }: Check
       )}
       onClick={(e) => { if (onClick) { e.stopPropagation(); onClick() } }}
     >
-      <CalendarCheck className="shrink-0 h-2.5 w-2.5 text-primary/70" />
+      <CalendarCheck className="shrink-0 h-2.5 w-2.5 text-checkin-fg" />
       <span className={cn('flex-1 truncate leading-tight', hasValue ? 'text-foreground font-medium' : 'text-muted-foreground')}>
         {definition.name}
       </span>

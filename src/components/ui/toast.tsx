@@ -59,8 +59,8 @@ function ToastContainer({ toasts, onRemove }: { toasts: Toast[]; onRemove: (id: 
             key={toast.id}
             className={cn(
               'pointer-events-auto shadow-float relative flex items-start gap-3 overflow-hidden rounded-xl border border-border-subtle bg-surface-raised px-4 py-3 max-w-sm',
-              toast.variant === 'destructive' && 'border-destructive/30 bg-destructive/10',
-              toast.variant === 'success' && 'border-success/30 bg-success/10'
+              toast.variant === 'destructive' && 'border-destructive/30 bg-destructive-tint',
+              toast.variant === 'success' && 'border-success/30 bg-success-tint'
             )}
             initial={{ opacity: 0, x: 60, scale: 0.9 }}
             animate={{ opacity: 1, x: 0, scale: 1 }}
@@ -77,7 +77,8 @@ function ToastContainer({ toasts, onRemove }: { toasts: Toast[]; onRemove: (id: 
             </div>
             <button
               onClick={() => onRemove(toast.id)}
-              className="shrink-0 opacity-50 hover:opacity-100 transition-opacity"
+              aria-label="关闭通知"
+              className="shrink-0 text-muted-foreground hover:text-action-foreground focus-visible:text-action-foreground transition-colors"
             >
               <X className="h-3.5 w-3.5" />
             </button>

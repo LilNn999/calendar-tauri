@@ -42,7 +42,7 @@ export function RightSidebar({ definitions, onDefinitionsChange }: RightSidebarP
           'absolute -left-4 top-1/2 -translate-y-1/2 z-20',
           'h-8 w-8 flex items-center justify-center rounded-full',
           'bg-card border border-border-subtle text-muted-foreground shadow-float',
-          'hover:text-primary hover:border-primary/50 hover:scale-110',
+          'hover:text-action-foreground hover:border-primary/50 hover:scale-110',
           'active:scale-95 transition-all duration-150'
         )}
         style={{ boxShadow: 'var(--shadow-float)' }}
@@ -108,8 +108,8 @@ function SideTab({ active, icon, label, onClick }: {
       className={cn(
         'flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl text-xs font-medium transition-all duration-200',
         active
-          ? 'control-raised text-primary'
-          : 'text-control-fg hover:text-primary hover:bg-card/60'
+          ? 'control-raised text-action-foreground'
+          : 'text-control-fg hover:text-action-foreground hover:bg-control-hover-bg'
       )}
       
     >

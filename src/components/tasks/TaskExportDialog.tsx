@@ -178,7 +178,7 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
         >
           {/* 顶部标题：固定可见 */}
           <div className="flex shrink-0 items-start gap-3 border-b border-border-subtle px-6 py-4">
-            <span className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <span className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-action-foreground">
               <Download className="h-4 w-4" />
             </span>
             <div className="min-w-0 flex-1">
@@ -207,7 +207,7 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
               <p className="text-[11px] font-semibold text-muted-foreground">导出范围</p>
               <div className="mt-2 rounded-xl border border-border-subtle bg-surface-subtle/60 px-3 py-2">
                 <p className="flex items-center gap-1.5 text-xs font-medium">
-                  <ListChecks className="h-3.5 w-3.5 text-primary" />
+                  <ListChecks className="h-3.5 w-3.5 text-action-foreground" />
                   所有未完成任务
                 </p>
                 <p className="mt-1 break-words text-[11px] text-muted-foreground">{scopeLabel ? `${scopeLabel} · ` : ''}不限日期</p>
@@ -221,7 +221,7 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
                 value={scopeKey(scope)}
                 disabled={busy}
                 onChange={(event) => handleScopeChange(event.target.value)}
-                className="control-inset mt-1.5 h-9 w-full rounded-xl bg-background px-2.5 text-xs text-foreground outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                className="control-inset mt-1.5 h-9 w-full rounded-xl px-2.5 text-xs outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
               >
                 <option value="all">全部项目</option>
                 {companies.map((company) => (
@@ -239,7 +239,7 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
                 <ul className="mt-2 flex flex-col gap-1.5 text-xs">
                   {['未完成的母任务', '全部子任务', '日期、优先级与备注'].map((label) => (
                     <li key={label} className="flex items-center gap-2">
-                      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-[4px] bg-success/10 text-success">
+                      <span className="flex h-3.5 w-3.5 items-center justify-center rounded-[4px] bg-task-done-bg text-task-done-fg">
                         <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth={3}>
                           <path d="m5 12 4 4L19 6" />
                         </svg>
@@ -248,7 +248,7 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
                     </li>
                   ))}
                   <li className="flex items-center gap-2">
-                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-[4px] bg-success/10 text-success">
+                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-[4px] bg-task-done-bg text-task-done-fg">
                       <svg viewBox="0 0 24 24" className="h-2.5 w-2.5" fill="none" stroke="currentColor" strokeWidth={3}>
                         <path d="m5 12 4 4L19 6" />
                       </svg>
@@ -286,7 +286,7 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
               <div className="mt-4">
                 <p className="text-[11px] font-semibold text-muted-foreground">文件格式</p>
                 <div className="mt-2 flex items-center gap-2 rounded-xl border border-primary/40 bg-primary/5 px-3 py-2">
-                  <FileText className="h-4 w-4 text-primary" />
+                  <FileText className="h-4 w-4 text-action-foreground" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-xs font-medium">PDF 文档</span>
                     <span className="block text-[10px] text-muted-foreground">A4 白底排版 · 适合查看和打印</span>
@@ -363,7 +363,7 @@ export function TaskExportDialog({ open, onOpenChange }: TaskExportDialogProps) 
                 <p
                   className={cn(
                     'mt-1 text-[10px] break-all',
-                    phase === 'error' ? 'text-destructive' : phase === 'done' ? 'text-success' : 'text-muted-foreground',
+                    phase === 'error' ? 'text-destructive' : phase === 'done' ? 'text-task-done-fg' : 'text-muted-foreground',
                   )}
                 >
                   {exportMessage}

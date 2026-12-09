@@ -2,6 +2,7 @@ import { useState, useRef } from 'react'
 import { Plus, Trash2, CalendarRange, Repeat, Pencil, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DateTimeInput } from '@/components/DateTimeInput'
 import { Select, SelectItem } from '@/components/ui/select'
 import { useCheckinStore } from '@/store/useCheckinStore'
 import type { CheckinType, CheckinDefinition, CheckinFrequency } from '@shared/types'
@@ -113,7 +114,7 @@ export function CheckinPanel({ definitions, onDefinitionsChange }: CheckinPanelP
             <span className="text-xs font-semibold text-muted-foreground">
               {editingId !== null ? '编辑打卡' : '新建打卡'}
             </span>
-            <button onClick={resetForm} className="h-5 w-5 flex items-center justify-center rounded text-muted-foreground hover:text-foreground">
+            <button onClick={resetForm} aria-label="关闭打卡表单" className="h-5 w-5 flex items-center justify-center rounded text-control-muted-foreground hover:bg-control-hover-bg hover:text-action-foreground">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -161,8 +162,8 @@ export function CheckinPanel({ definitions, onDefinitionsChange }: CheckinPanelP
                   className={cn(
                     'py-1.5 rounded-xl text-xs font-medium border transition-all duration-150 text-center',
                     frequency === f
-                      ? 'border-primary/40 bg-primary/15 text-primary shadow-sm'
-                      : 'border-transparent bg-secondary text-muted-foreground hover:text-foreground'
+                      ? 'border-primary/40 bg-primary/15 text-action-foreground shadow-sm'
+                      : 'border-transparent bg-secondary text-control-muted-foreground hover:text-action-foreground'
                   )}
                 >
                   {CHECKIN_FREQUENCY_LABELS[f]}
@@ -180,21 +181,23 @@ export function CheckinPanel({ definitions, onDefinitionsChange }: CheckinPanelP
             <div className="grid grid-cols-2 gap-1.5">
               <div>
                 <label className="text-[10px] text-muted-foreground">开始</label>
-                <input
+                <DateTimeInput
                   type="date"
+                  label="打卡有效期开始"
+                  compact
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full h-8 px-2 text-xs rounded-xl border border-input bg-background hover:border-primary/40 focus:outline-none focus:ring-1 focus:ring-ring transition-colors"
                 />
               </div>
               <div>
                 <label className="text-[10px] text-muted-foreground">结束</label>
-                <input
+                <DateTimeInput
                   type="date"
+                  label="打卡有效期结束"
+                  compact
                   value={endDate}
                   min={startDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full h-8 px-2 text-xs rounded-xl border border-input bg-background hover:border-primary/40 focus:outline-none focus:ring-1 focus:ring-ring transition-colors"
                 />
               </div>
             </div>
@@ -236,9 +239,9 @@ export function CheckinPanel({ definitions, onDefinitionsChange }: CheckinPanelP
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className={cn(
                     'text-[10px] px-2 py-0.5 rounded-full font-medium',
-                    def.type === 'boolean' ? 'bg-primary/10 text-primary' :
-                    def.type === 'numeric' ? 'bg-warning/10 text-warning' :
-                    def.type === 'time' ? 'bg-success/10 text-success' :
+                    def.type === 'boolean' ? 'bg-primary/10 text-action-foreground' :
+                    def.type === 'numeric' ? 'bg-warning/10 text-warning-fg' :
+                    def.type === 'time' ? 'bg-task-done-bg text-task-done-fg' :
                     'bg-surface-inset text-foreground'
                   )}>
                     {CHECKIN_TYPE_LABELS[def.type as CheckinType]}
@@ -259,14 +262,14 @@ export function CheckinPanel({ definitions, onDefinitionsChange }: CheckinPanelP
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   onClick={() => startEditing(def)}
-                  className="h-6 w-6 flex items-center justify-center rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                  className="h-6 w-6 flex items-center justify-center rounded-lg text-control-muted-foreground hover:text-action-foreground hover:bg-control-hover-bg transition-colors"
                   title="编辑"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
                 <button
                   onClick={() => handleArchive(def.id)}
-                  className="h-6 w-6 flex items-center justify-center rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                  className="h-6 w-6 flex items-center justify-center rounded-lg text-control-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                   title="删除"
                 >
                   <Trash2 className="h-3.5 w-3.5" />

@@ -57,7 +57,7 @@ export function NumericCheckin({ definition, value, onChange, onDelete }: Numeri
         <button
           onClick={onDelete}
           title="删除该打卡"
-          className="shrink-0 h-6 w-6 flex items-center justify-center rounded-full text-muted-foreground/50 hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 transition-opacity"
+          className="shrink-0 h-6 w-6 flex items-center justify-center rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>

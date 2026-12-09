@@ -10,13 +10,13 @@ import { WorkspaceManageDialog, type WorkspaceEditor } from './WorkspaceManageDi
 
 const PROJECT_DOT_CLASSES = ['bg-primary', 'bg-warning', 'bg-task-low-fg', 'bg-success']
 const ROW_FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
-const SELECTED_ROW = 'bg-primary/10 text-primary font-semibold'
+const SELECTED_ROW = 'bg-primary/10 text-action-foreground font-semibold'
 const SCOPE_ROW = `flex min-h-9 w-full min-w-0 items-center gap-2.5 rounded-lg px-3 text-left text-xs hover:bg-accent/50 ${ROW_FOCUS}`
 const ACTION_ROW = `flex min-h-8 w-full min-w-0 items-center gap-2.5 rounded-lg px-3 text-left text-xs text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50 ${ROW_FOCUS}`
 const ICON_BUTTON = `flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground ${ROW_FOCUS}`
 
 function ProjectDot({ id }: { id: number }) {
-  return <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', PROJECT_DOT_CLASSES[(id - 1) % PROJECT_DOT_CLASSES.length])} />
+  return <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full border border-current', PROJECT_DOT_CLASSES[(id - 1) % PROJECT_DOT_CLASSES.length])} />
 }
 
 export function ProjectSwitcher({ compact = false }: { compact?: boolean }) {
@@ -91,7 +91,7 @@ export function ProjectSwitcher({ compact = false }: { compact?: boolean }) {
             onMouseDown={(event) => event.stopPropagation()}
             onDoubleClick={(event) => event.stopPropagation()}
             className={cn(
-              'inline-flex min-w-0 items-center gap-2 rounded-lg px-2 font-medium text-foreground hover:bg-current/10 data-[state=open]:bg-current/15 outline-none focus-visible:ring-2 focus-visible:ring-ring aria-disabled:opacity-50',
+              'surface-action inline-flex min-w-0 items-center gap-2 rounded-lg px-2 font-medium aria-disabled:opacity-50',
               compact ? 'h-7 w-full text-[11px]' : 'h-8 max-w-52 text-xs',
             )}
           >
@@ -99,7 +99,7 @@ export function ProjectSwitcher({ compact = false }: { compact?: boolean }) {
               : selectedScope.type === 'company' ? <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
               : <ProjectDot id={selectedScope.projectId} />}
             <span className="min-w-0 truncate">{triggerLabel}</span>
-            <ChevronDown aria-hidden="true" className={cn('size-3 shrink-0 opacity-60', compact && 'ml-auto')} />
+            <ChevronDown aria-hidden="true" className={cn('size-3 shrink-0', compact && 'ml-auto')} />
           </button>
         </Popover.Trigger>
         <Popover.Portal>
@@ -190,7 +190,7 @@ export function ProjectSwitcher({ compact = false }: { compact?: boolean }) {
                       {children.length === 0 && (
                         <div className="flex min-h-8 items-center justify-between gap-2 px-3 text-[11px] text-muted-foreground">
                           <span>暂无项目</span>
-                          <button type="button" className={`rounded px-1.5 py-1 text-primary hover:bg-accent ${ROW_FOCUS}`} onClick={() => openEditor({ type: 'create-project', companyId: company.id })}>新建</button>
+                          <button type="button" className={`rounded px-1.5 py-1 text-action-foreground hover:bg-accent ${ROW_FOCUS}`} onClick={() => openEditor({ type: 'create-project', companyId: company.id })}>新建</button>
                         </div>
                       )}
                     </div>

@@ -102,7 +102,7 @@ export function RecycleBinDialog({ open, onOpenChange, onRestored }: RecycleBinD
 
           {!loading && !readError && deletedTasks.length === 0 && (
             <div className="flex flex-col items-center gap-2 py-8 text-muted-foreground">
-              <Trash2 className="h-8 w-8 opacity-30" />
+              <Trash2 className="h-8 w-8 text-muted-foreground" />
               <p className="text-sm">回收箱为空</p>
             </div>
           )}
@@ -135,7 +135,7 @@ export function RecycleBinDialog({ open, onOpenChange, onRestored }: RecycleBinD
                         onClick={() => handleRestore(task.id)}
                         className={cn(
                           'h-6 w-6 flex items-center justify-center rounded-full transition-colors',
-                          'text-muted-foreground hover:text-success hover:bg-success/10',
+                          'text-muted-foreground hover:text-task-done-fg hover:bg-task-done-bg',
                           actionLoading === task.id && 'opacity-50 cursor-not-allowed'
                         )}
                         title="恢复"

@@ -91,7 +91,7 @@ function WidgetTaskRow({ task, onToggle, onSubtaskToggle, titleRefs, onShowToolt
           )}
           onClick={() => !task.isFailed && onToggle(task.id, !task.isCompleted, task.dueDate, task.isRecurring)}
         >
-          {task.isCompleted && <Check className={cn('h-2.5 w-2.5 text-white', justCompleted && 'task-check-pop')} strokeWidth={3} />}
+          {task.isCompleted && <Check className={cn('h-2.5 w-2.5 text-success-foreground', justCompleted && 'task-check-pop')} strokeWidth={3} />}
           {task.isFailed && !task.isCompleted && <X className="h-2.5 w-2.5 text-task-failed-fg" strokeWidth={3} />}
         </button>
         <span
@@ -122,7 +122,7 @@ function WidgetTaskRow({ task, onToggle, onSubtaskToggle, titleRefs, onShowToolt
               key={st.id}
               onClick={() => onSubtaskToggle(st.id, task.dueDate, !st.isCompleted)}
               className={cn(
-                'group/sub flex items-center gap-1.5 rounded px-1 py-0.5 text-left hover:bg-surface-hover transition-colors',
+                'surface-action group/sub flex items-center gap-1.5 rounded px-1 py-0.5 text-left transition-colors',
                 subCelebrating.has(st.id) && 'task-complete-pulse'
               )}
               title={st.isCompleted ? '标记未完成' : '标记完成'}
@@ -135,7 +135,7 @@ function WidgetTaskRow({ task, onToggle, onSubtaskToggle, titleRefs, onShowToolt
                     : 'border-current bg-current/10 group-hover/sub:border-current'
                 )}
               >
-                {st.isCompleted && <Check className={cn('h-2 w-2 text-white', subCelebrating.has(st.id) && 'task-check-pop')} strokeWidth={3} />}
+                {st.isCompleted && <Check className={cn('h-2 w-2 text-success-foreground', subCelebrating.has(st.id) && 'task-check-pop')} strokeWidth={3} />}
               </span>
               <span className={cn('text-[11px] flex-1 truncate', st.isCompleted && 'line-through text-muted-foreground')}>
                 {st.title}
@@ -190,7 +190,7 @@ export function WidgetTaskList({ tasks, onToggle, onSubtaskToggle }: WidgetTaskL
         {(hoveredTask.priority !== 'none' || hoveredTask.isRecurring) && (
           <div className="flex flex-wrap items-center gap-2 mt-1.5 pt-1.5 border-t border-border-subtle">
             {hoveredTask.priority !== 'none' && (
-              <span className={cn('font-medium', PRIORITY_CONFIG[hoveredTask.priority].color)}>
+              <span className={cn('rounded-md px-1.5 py-0.5 font-medium', PRIORITY_CONFIG[hoveredTask.priority].color, PRIORITY_CONFIG[hoveredTask.priority].background)}>
                 {PRIORITY_CONFIG[hoveredTask.priority].label}优先级
               </span>
             )}

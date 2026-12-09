@@ -1,10 +1,10 @@
 import type { Priority } from './types'
 
-export const PRIORITY_CONFIG: Record<Priority, { label: string; color: string; dot: string }> = {
-  none: { label: '无', color: 'text-muted-foreground', dot: 'bg-muted-foreground/30' },
-  low: { label: '低', color: 'text-task-low-fg', dot: 'bg-task-low-bar' },
-  medium: { label: '中', color: 'text-task-medium-fg', dot: 'bg-task-medium-bar' },
-  high: { label: '高', color: 'text-task-high-fg', dot: 'bg-task-high-bar' },
+export const PRIORITY_CONFIG: Record<Priority, { label: string; color: string; background: string; dot: string }> = {
+  none: { label: '无', color: 'text-task-none-fg', background: 'bg-task-none-bg', dot: 'bg-task-none-bar' },
+  low: { label: '低', color: 'text-task-low-fg', background: 'bg-task-low-bg', dot: 'bg-task-low-bar' },
+  medium: { label: '中', color: 'text-task-medium-fg', background: 'bg-task-medium-bg', dot: 'bg-task-medium-bar' },
+  high: { label: '高', color: 'text-task-high-fg', background: 'bg-task-high-bg', dot: 'bg-task-high-bar' },
 }
 
 export const CHECKIN_TYPE_LABELS = {

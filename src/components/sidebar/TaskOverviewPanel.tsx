@@ -57,7 +57,7 @@ function TaskSubtaskList({ subtasks, date, onToggle }: {
           key={st.id}
           onClick={() => onToggle(st.id, date, !st.isCompleted)}
           className={cn(
-            'group/sub flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left hover:bg-muted/50 transition-colors',
+            'surface-action group/sub flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left transition-colors',
             celebrating.has(st.id) && 'task-complete-pulse'
           )}
           title={st.isCompleted ? '标记未完成' : '标记完成'}
@@ -70,7 +70,7 @@ function TaskSubtaskList({ subtasks, date, onToggle }: {
                 : 'border-current bg-current/10 group-hover/sub:border-current'
             )}
           >
-            {st.isCompleted && <Check className={cn('h-2 w-2 text-white', celebrating.has(st.id) && 'task-check-pop')} strokeWidth={3} />}
+            {st.isCompleted && <Check className={cn('h-2 w-2 text-success-foreground', celebrating.has(st.id) && 'task-check-pop')} strokeWidth={3} />}
           </span>
           <span className={cn('text-[11px] leading-snug break-words whitespace-pre-wrap', st.isCompleted && 'line-through text-muted-foreground')}>
             {st.title}
@@ -265,11 +265,11 @@ export function TaskOverviewPanel({ selectedDate }: { selectedDate: string | nul
               'shrink-0 h-4 w-4 rounded-md border-[1.5px] flex items-center justify-center transition-colors',
               task.isCompleted ? 'bg-success border-success'
                 : task.isFailed ? 'bg-task-failed-bg border-task-failed-bar text-task-failed-fg'
-                : 'border-muted-foreground/40 dark:border-muted-foreground/80 dark:bg-muted/25 hover:border-primary'
+                : 'border-current dark:bg-muted/25'
             )}
             onClick={() => handleToggle(task)}
           >
-            {task.isCompleted && <Check className={cn('h-2.5 w-2.5 text-white', celebrate && 'task-check-pop')} strokeWidth={3} />}
+            {task.isCompleted && <Check className={cn('h-2.5 w-2.5 text-success-foreground', celebrate && 'task-check-pop')} strokeWidth={3} />}
             {task.isFailed && !task.isCompleted && <X className="h-2.5 w-2.5 text-task-failed-fg" strokeWidth={3} />}
           </button>
           <div className="flex flex-col min-w-0 flex-1">
@@ -291,13 +291,15 @@ export function TaskOverviewPanel({ selectedDate }: { selectedDate: string | nul
           <div className="flex items-center gap-0.5 shrink-0">
             <button
               onClick={() => setEditDialogTask(task)}
-              className="h-6 w-6 flex items-center justify-center rounded text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+              className="h-6 w-6 flex items-center justify-center rounded text-current hover:text-action-foreground hover:bg-primary/10 transition-colors"
+              aria-label="编辑任务"
             >
               <Pencil className="h-3 w-3" />
             </button>
             <button
               onClick={() => task.isRecurring ? setDeleteDialogTask(task) : deleteTask(task.id)}
-              className="h-6 w-6 flex items-center justify-center rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+              className="h-6 w-6 flex items-center justify-center rounded text-current hover:bg-destructive hover:text-destructive-foreground transition-colors"
+              aria-label="删除任务"
             >
               <Trash2 className="h-3 w-3" />
             </button>
@@ -347,14 +349,15 @@ export function TaskOverviewPanel({ selectedDate }: { selectedDate: string | nul
         )}
       >
         <div className="shrink-0 w-1 h-4 rounded-full bg-checkin-fg" />
-        <Clock className={cn('shrink-0 h-3.5 w-3.5', done ? 'text-success' : 'text-checkin-fg')} />
+        <Clock className={cn('shrink-0 h-3.5 w-3.5', done ? 'text-task-done-fg' : 'text-checkin-fg')} />
         <span className={cn('text-xs flex-1 break-words whitespace-pre-wrap', done ? 'text-muted-foreground line-through' : 'text-checkin-fg')}>
           {def.name}
         </span>
         <span className="text-[10px] text-muted-foreground">{done ? '已打卡' : '待打卡'}</span>
         <button
           onClick={() => setEditingCheckinId(def.id)}
-          className="h-6 w-6 flex items-center justify-center rounded text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+          className="h-6 w-6 flex items-center justify-center rounded text-checkin-fg hover:text-action-foreground hover:bg-primary/10 transition-colors"
+          aria-label="编辑打卡"
         >
           <Pencil className="h-3 w-3" />
         </button>
@@ -375,7 +378,7 @@ export function TaskOverviewPanel({ selectedDate }: { selectedDate: string | nul
         <div className="flex items-center gap-1">
         <button
           onClick={() => setShowExport(true)}
-          className="h-7 w-7 flex items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+          className="surface-action h-7 w-7 flex items-center justify-center rounded-full transition-colors"
           aria-label="导出未完成任务"
           title="导出未完成任务"
         >
@@ -383,7 +386,7 @@ export function TaskOverviewPanel({ selectedDate }: { selectedDate: string | nul
         </button>
         <button
           onClick={() => setShowRecycleBin(true)}
-          className="h-7 w-7 flex items-center justify-center rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+          className="surface-action h-7 w-7 flex items-center justify-center rounded-full transition-colors"
           title="回收箱"
         >
           <Archive className="h-3.5 w-3.5" />
@@ -401,19 +404,19 @@ export function TaskOverviewPanel({ selectedDate }: { selectedDate: string | nul
           onClick={() => setFilter('pending')}
           className={cn(
             'flex-1 py-1.5 rounded-full text-[11px] font-medium transition-all duration-200',
-            filter === 'pending' ? 'control-raised text-primary' : 'text-muted-foreground hover:text-foreground bg-surface-inset/60'
+            filter === 'pending' ? 'control-raised text-action-foreground' : 'surface-action border border-panel-border'
           )}
         >
-          待完成 {pendingCount > 0 && <span className="ml-1 opacity-70">{pendingCount}</span>}
+          待完成 {pendingCount > 0 && <span className="ml-1">{pendingCount}</span>}
         </button>
         <button
           onClick={() => setFilter('completed')}
           className={cn(
             'flex-1 py-1.5 rounded-full text-[11px] font-medium transition-all duration-200',
-            filter === 'completed' ? 'bg-success text-white shadow-raised' : 'text-muted-foreground hover:text-foreground bg-surface-inset/60'
+            filter === 'completed' ? 'bg-success text-success-foreground shadow-raised' : 'surface-action border border-panel-border'
           )}
         >
-          已完成 {completedCount > 0 && <span className="ml-1 opacity-70">{completedCount}</span>}
+          已完成 {completedCount > 0 && <span className="ml-1">{completedCount}</span>}
         </button>
       </div>
 
@@ -431,7 +434,7 @@ export function TaskOverviewPanel({ selectedDate }: { selectedDate: string | nul
             <div className="flex items-center gap-2 mb-1.5">
               <span className={cn(
                 'text-[10px] font-semibold whitespace-nowrap',
-                group.isToday ? 'text-primary' : 'text-muted-foreground'
+                group.isToday ? 'text-panel-active-foreground' : 'text-muted-foreground'
               )}>
                 {group.label}
               </span>

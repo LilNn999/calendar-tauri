@@ -29,14 +29,14 @@ export function BooleanCheckin({ definition, value, onChange, onDelete }: Boolea
       className={cn(
         'group w-full flex items-center gap-3 rounded-xl px-3 py-2.5 border-2 transition-all duration-150 text-left cursor-pointer',
         checked
-          ? 'border-success bg-success/10'
+          ? 'border-task-done-fg bg-task-done-bg'
           : 'border-border-subtle bg-surface-raised hover:border-primary/40 hover:bg-surface-hover'
       )}
     >
       <span className={cn(
         'flex-1 text-sm font-medium leading-snug',
         checked
-          ? 'text-success line-through opacity-80'
+          ? 'text-task-done-fg line-through'
           : 'text-foreground'
       )}>
         {definition.name}
@@ -45,7 +45,7 @@ export function BooleanCheckin({ definition, value, onChange, onDelete }: Boolea
         <button
           onClick={(e) => { e.stopPropagation(); onDelete() }}
           title="删除该打卡"
-          className="shrink-0 h-6 w-6 flex items-center justify-center rounded-full text-muted-foreground/50 hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 transition-opacity"
+          className="shrink-0 h-6 w-6 flex items-center justify-center rounded-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>

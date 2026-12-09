@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { Trash2 } from 'lucide-react'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { DateTimeInput } from '@/components/DateTimeInput'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { PrioritySelector } from './PrioritySelector'
@@ -16,6 +16,7 @@ import { useTaskStore } from '@/store/useTaskStore'
 import type { Task, Priority, RecurrenceType } from '@shared/types'
 import { TaskProjectField } from '@/components/projects/TaskProjectField'
 import { DEFAULT_PROJECT_ID } from '@/lib/projects'
+import { syncTextareaHeight } from '@/lib/textarea'
 
 interface TaskEditDialogProps {
   task: Task | null
@@ -50,26 +51,56 @@ export function TaskEditDialog({
   const [recurrenceEnd, setRecurrenceEnd] = useState('')
   const [loading, setLoading] = useState(false)
   const titleRef = useRef<HTMLTextAreaElement>(null)
-  const autoResize = (el: HTMLTextAreaElement) => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px' }
 
   // 等待用户选择影响范围的动作
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
 
   const isRecurringOccurrence = !!task?.isRecurring && !!occurrenceDate
 
+  useLayoutEffect(() => {
+    if (!open || !task) return
+    setProjectId(task.projectId)
+    setTitle(task.title)
+    setDate(task.dueDate)
+    setPriority(task.priority as Priority)
+    setNotes(task.notes ?? '')
+    setSubtasks(task.subtasks?.map((s) => ({ id: s.id, title: s.title, isCompleted: s.isCompleted ?? false })) ?? [])
+    initialCompletedRef.current = new Map(task.subtasks?.map((s) => [s.id, s.isCompleted ?? false]) ?? [])
+    setRecurrenceType((task.recurrenceType as RecurrenceType | '') ?? '')
+    setRecurrenceEnd(task.recurrenceEnd ?? '')
+  }, [open, task])
+
+  useLayoutEffect(() => {
+    if (!open) return
+    syncTextareaHeight(titleRef.current)
+    const frame = window.requestAnimationFrame(() => syncTextareaHeight(titleRef.current))
+    return () => window.cancelAnimationFrame(frame)
+  }, [open, title])
+
   useEffect(() => {
-    if (task) {
-      setProjectId(task.projectId)
-      setTitle(task.title)
-      setDate(task.dueDate)
-      setPriority(task.priority as Priority)
-      setNotes(task.notes ?? '')
-      setSubtasks(task.subtasks?.map((s) => ({ id: s.id, title: s.title, isCompleted: s.isCompleted ?? false })) ?? [])
-      initialCompletedRef.current = new Map(task.subtasks?.map((s) => [s.id, s.isCompleted ?? false]) ?? [])
-      setRecurrenceType((task.recurrenceType as RecurrenceType | '') ?? '')
-      setRecurrenceEnd(task.recurrenceEnd ?? '')
+    const el = titleRef.current
+    if (!open || !el || typeof ResizeObserver === 'undefined') return
+
+    let lastWidth = el.clientWidth
+    let frame: number | undefined
+    const observer = new ResizeObserver(() => {
+      const width = el.clientWidth
+      if (width === lastWidth) return
+      lastWidth = width
+      if (frame !== undefined) return
+
+      // 将高度更新安排到下一帧，避免在尺寸观察回调中再次触发布局。
+      frame = window.requestAnimationFrame(() => {
+        frame = undefined
+        syncTextareaHeight(el)
+      })
+    })
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      if (frame !== undefined) window.cancelAnimationFrame(frame)
     }
-  }, [task])
+  }, [open])
 
   const closeMain = () => {
     onOpenChange(false)
@@ -197,16 +228,19 @@ export function TaskEditDialog({
                 autoFocus
                 value={title}
                 rows={1}
-                onChange={(e) => { setTitle(e.target.value); autoResize(e.target) }}
+                onChange={(e) => {
+                  setTitle(e.target.value)
+                  syncTextareaHeight(e.target)
+                }}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSaveClick() } }}
                 placeholder="任务标题"
-                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm resize-none overflow-hidden hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-ring placeholder:text-muted-foreground leading-snug transition-colors"
+                className="w-full shrink-0 rounded-xl border border-input bg-background px-3 py-2 text-sm resize-none overflow-hidden hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-ring placeholder:text-muted-foreground leading-snug transition-colors"
               />
               {/* 非循环实例才允许修改日期（循环任务日期由重复规则决定） */}
               {!isRecurringOccurrence && (
                 <div>
                   <label className="text-xs text-muted-foreground block mb-1">截止日期</label>
-                  <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                  <DateTimeInput type="date" label="截止日期" value={date} onChange={(e) => setDate(e.target.value)} />
                 </div>
               )}
               <TaskProjectField value={projectId} onChange={setProjectId} />

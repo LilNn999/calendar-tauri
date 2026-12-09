@@ -80,17 +80,18 @@ export function CalendarHeader() {
           <button
             ref={titleRef}
             onClick={() => openPicker(!pickerOpen)}
-            className="font-skin-display flex items-center gap-1.5 text-base font-bold text-foreground hover:text-primary transition-colors"
+            aria-expanded={pickerOpen}
+            className="surface-action [--surface-action-muted:var(--header-foreground)] font-skin-display flex items-center gap-1.5 rounded-lg text-base font-bold transition-colors"
             title="选择年月"
           >
             <Calendar className="h-4 w-4" />
             {title}
-            <ChevronDown className={cn('h-3.5 w-3.5 text-muted-foreground transition-transform duration-200', pickerOpen && 'rotate-180')} />
+            <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-200', pickerOpen && 'rotate-180')} />
           </button>
         ) : (
           <button
             onClick={goToday}
-            className="font-skin-display flex items-center gap-1.5 text-base font-bold text-foreground hover:text-primary transition-colors"
+            className="surface-action [--surface-action-muted:var(--header-foreground)] font-skin-display flex items-center gap-1.5 rounded-lg text-base font-bold transition-colors"
           >
             <Calendar className="h-4 w-4" />
             {title}
@@ -116,12 +117,12 @@ export function CalendarHeader() {
           <ViewToggleBtn active={!calendarMode && viewMode === 'week'} onClick={() => switchView('week')}>周</ViewToggleBtn>
         </div>
 
-        <Button variant="ghost" size="icon" onClick={goPrev} className="h-8 w-8 rounded-full">
+        <button type="button" onClick={goPrev} aria-label="上一页" className="surface-action flex size-8 items-center justify-center rounded-full transition-colors">
           <ChevronLeft className="h-4 w-4" />
-        </Button>
-        <Button variant="ghost" size="icon" onClick={goNext} className="h-8 w-8 rounded-full">
+        </button>
+        <button type="button" onClick={goNext} aria-label="下一页" className="surface-action flex size-8 items-center justify-center rounded-full transition-colors">
           <ChevronRight className="h-4 w-4" />
-        </Button>
+        </button>
         <Button variant="outline" size="sm" onClick={goToday} className="ml-0.5 rounded-full">
           今天
         </Button>
@@ -179,13 +180,13 @@ export function CalendarHeader() {
                       className={cn(
                         'relative h-9 rounded-lg text-xs font-medium transition-all duration-150',
                         selected
-                          ? 'control-raised text-primary font-bold'
+                          ? 'control-raised text-action-foreground font-bold'
                           : 'text-foreground hover:bg-accent'
                       )}
                     >
                       {m}月
                       {isNowMonth && !selected && (
-                        <span className="absolute top-1 right-1.5 h-1 w-1 rounded-full bg-primary/60" />
+                        <span className="absolute top-1 right-1.5 h-1 w-1 rounded-full bg-action-foreground" />
                       )}
                     </button>
                   )
@@ -227,14 +228,14 @@ export function CalendarHeader() {
                       className={cn(
                         'relative h-9 rounded-lg text-xs font-medium transition-all duration-150',
                         selected
-                          ? 'control-raised text-primary font-bold'
+                          ? 'control-raised text-action-foreground font-bold'
                           : 'text-foreground hover:bg-accent',
                         outOfRange && 'opacity-30 pointer-events-none'
                       )}
                     >
                       {y}
                       {isNowYear && !selected && (
-                        <span className="absolute top-1 right-1.5 h-1 w-1 rounded-full bg-primary/60" />
+                        <span className="absolute top-1 right-1.5 h-1 w-1 rounded-full bg-action-foreground" />
                       )}
                     </button>
                   )
@@ -265,8 +266,8 @@ function ViewToggleBtn({
       className={cn(
         'px-3 py-1 text-xs font-semibold rounded-lg transition-all duration-200 relative',
         active
-          ? 'control-raised text-foreground'
-          : 'text-muted-foreground hover:text-foreground'
+          ? 'control-raised text-action-foreground'
+          : 'text-control-muted-foreground hover:text-action-foreground hover:bg-control-hover-bg'
       )}
     >
       {children}

@@ -124,9 +124,9 @@ export function DayCell({
               isToday
                 ? 'bg-primary text-primary-foreground font-bold'
                 : isSelected
-                ? 'bg-primary/10 text-primary font-semibold ring-1 ring-primary/20'
+                ? 'bg-primary/10 text-action-foreground font-semibold ring-1 ring-primary/20'
                 : dayState === 'outside'
-                ? 'text-muted-foreground/50'
+                ? 'text-muted-foreground'
                 : 'text-foreground'
             )}
           >
@@ -184,7 +184,7 @@ export function DayCell({
 
         {/* 快速新建 */}
         <button
-          className="opacity-0 group-hover:opacity-100 h-4 w-4 flex items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"
+          className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 h-4 w-4 flex items-center justify-center rounded-full text-muted-foreground hover:text-action-foreground hover:bg-primary/10 transition-all"
           onClick={(e) => { e.stopPropagation(); setSidebarOpen(true, dateStr) }}
         >
           <Plus className="h-3 w-3" />
@@ -234,7 +234,7 @@ export function DayCell({
         {/* 溢出提示：左下角“更多”按钮 */}
         {overflow > 0 && (
           <button
-            className="shrink-0 mt-0.5 self-start inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary hover:bg-primary/20 transition-colors"
+            className="shrink-0 mt-0.5 self-start inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-action-foreground hover:bg-primary/20 transition-colors"
             onClick={(e) => { e.stopPropagation(); onDayClick(dateStr) }}
             title={`还有 ${overflow} 项待办`}
           >

@@ -71,13 +71,13 @@ export function TaskTrendPanel({ range }: TaskTrendPanelProps) {
           <div className="flex items-center justify-between mb-2">
             <span className="text-sm font-semibold truncate">{selected.title}</span>
             {selected.isRecurring && (
-              <span className="text-[10px] bg-primary/10 text-primary rounded-full px-2 py-0.5">重复任务</span>
+              <span className="text-[10px] bg-primary/10 text-action-foreground rounded-full px-2 py-0.5">重复任务</span>
             )}
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <div className="flex flex-col items-center rounded-xl bg-success/10 dark:bg-success/20 p-2">
-              <CheckCircle className="h-4 w-4 text-success mb-0.5" />
-              <span className="text-lg font-black text-success">{selected.completedCount}</span>
+            <div className="flex flex-col items-center rounded-xl bg-task-done-bg p-2">
+              <CheckCircle className="h-4 w-4 text-task-done-fg mb-0.5" />
+              <span className="text-lg font-black text-task-done-fg">{selected.completedCount}</span>
               <span className="text-[10px] text-muted-foreground">完成次数</span>
             </div>
             <div className="flex flex-col items-center rounded-xl bg-destructive/10 p-2">
@@ -86,8 +86,8 @@ export function TaskTrendPanel({ range }: TaskTrendPanelProps) {
               <span className="text-[10px] text-muted-foreground">失败次数</span>
             </div>
             <div className="flex flex-col items-center rounded-xl bg-warning/10 dark:bg-warning/20 p-2">
-              <Flame className="h-4 w-4 text-warning mb-0.5" />
-              <span className="text-lg font-black text-warning">{selected.streak}</span>
+              <Flame className="h-4 w-4 text-warning-fg mb-0.5" />
+              <span className="text-lg font-black text-warning-fg">{selected.streak}</span>
               <span className="text-[10px] text-muted-foreground">连续完成</span>
             </div>
           </div>

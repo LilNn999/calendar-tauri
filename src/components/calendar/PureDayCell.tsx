@@ -55,9 +55,9 @@ export function PureDayCell({ date, isCurrentMonth = true, onDayClick }: PureDay
             isToday
               ? 'bg-primary text-primary-foreground font-bold'
               : isSelected
-              ? 'bg-primary/10 text-primary font-semibold ring-1 ring-primary/20'
+              ? 'bg-primary/10 text-action-foreground font-semibold ring-1 ring-primary/20'
               : dimmed
-              ? 'text-muted-foreground/50'
+              ? 'text-muted-foreground'
               : 'text-foreground'
           )}
         >

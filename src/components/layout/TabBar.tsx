@@ -46,15 +46,14 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
       >
         {/* 左侧：应用名 */}
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="h-2 w-2 shrink-0 rounded-full bg-primary shadow-raised inline-block" />
+          <span className="h-2 w-2 shrink-0 rounded-full bg-header-active-foreground shadow-raised inline-block" />
           <span className="shrink-0 font-skin-display text-sm font-extrabold tracking-wide select-none text-foreground">日历</span>
           <span aria-hidden="true" className="mx-2 h-4 w-px shrink-0 bg-current opacity-25" />
           <ProjectSwitcher />
         </div>
 
         {/* 中间：Tab 导航 */}
-        <div className="control-inset flex items-center gap-1 rounded-2xl p-1"
-          style={{ boxShadow: 'inset 0 1px 3px rgb(0 0 0 / 0.05)' }}>
+        <div className="control-inset flex items-center gap-1 rounded-2xl p-1">
           <TabButton
             active={activeTab === 'calendar'}
             icon={<CalendarDays className="h-3.5 w-3.5" />}
@@ -73,12 +72,8 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
         <div className="flex items-center justify-end gap-1">
           <button
             onClick={() => setCalendarMode(!calendarMode)}
-            className={cn(
-              'h-8 w-8 flex items-center justify-center rounded-full transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0',
-              calendarMode
-                ? 'bg-primary/10 text-primary'
-                : 'text-muted-foreground hover:text-foreground hover:bg-accent'
-            )}
+            aria-pressed={calendarMode}
+            className="surface-action h-8 w-8 flex items-center justify-center rounded-full transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0"
             title={calendarMode ? '退出日历模式' : '日历模式（纯日历：农历/节气/节假日）'}
           >
             <CalendarRange className="h-4 w-4" />
@@ -86,7 +81,7 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
           <SkinSwitcher />
           <button
             onClick={() => setSettingsOpen(true)}
-            className="h-8 w-8 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-accent transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0"
+            className="surface-action h-8 w-8 flex items-center justify-center rounded-full transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0"
             title="设置"
           >
             <Settings className="h-4 w-4" />
@@ -114,8 +109,8 @@ function TabButton({
       className={cn(
         'flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-sm font-medium transition-all duration-200',
         active
-          ? 'control-raised text-primary'
-          : 'text-muted-foreground hover:text-foreground hover:bg-card/60'
+          ? 'control-raised text-action-foreground'
+          : 'text-control-muted-foreground hover:text-action-foreground hover:bg-control-hover-bg'
       )}
     >
       {icon}

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { DateTimeInput } from '@/components/DateTimeInput'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { PrioritySelector } from '@/components/tasks/PrioritySelector'
@@ -86,11 +87,11 @@ export function TaskPanel({ selectedDate }: TaskPanelProps) {
       {/* 日期 */}
       <div className="flex flex-col gap-1.5">
         <label className="text-xs font-medium text-muted-foreground">开始日期</label>
-        <Input
+        <DateTimeInput
           type="date"
+          label="开始日期"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-          className="text-sm rounded-xl"
         />
       </div>
 

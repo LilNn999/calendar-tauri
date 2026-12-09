@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils'
+import { DateTimeInput } from '@/components/DateTimeInput'
 import type { RecurrenceType } from '@shared/types'
 
 interface RecurrenceSelectorProps {
@@ -31,7 +32,7 @@ export function RecurrenceSelector({ value, onChange, endDate, onEndDateChange, 
             className={cn(
               'px-2 py-1.5 rounded-xl text-xs font-medium border transition-all duration-150',
               value === opt.value
-                ? 'border-primary/40 bg-primary/15 text-primary shadow-sm'
+                ? 'border-primary/40 bg-primary/15 text-action-foreground shadow-sm'
                 : 'border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'
             )}
           >
@@ -43,12 +44,12 @@ export function RecurrenceSelector({ value, onChange, endDate, onEndDateChange, 
       {value && (
         <div className="flex flex-col gap-1.5 mt-1">
           <label className="text-xs font-medium text-muted-foreground">重复截止日期（选填）</label>
-          <input
+          <DateTimeInput
             type="date"
+            label="重复截止日期"
             value={endDate}
             min={startDate}
             onChange={(e) => onEndDateChange(e.target.value)}
-            className="w-full h-9 px-3 text-sm rounded-xl border border-input bg-card/60 focus:outline-none focus:ring-1 focus:ring-ring"
           />
           {!endDate && (
             <p className="text-[10px] text-muted-foreground">不填则永久重复</p>

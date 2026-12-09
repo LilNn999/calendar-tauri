@@ -5,7 +5,7 @@ import type { HolidayDayInfo } from '@/lib/holidays'
 
 interface HolidayBadgeProps {
   holiday: HolidayDayInfo
-  /** 非本月等场景下降低对比度 */
+  /** 非本月去掉角标底色，保留休班文字对比度 */
   dimmed?: boolean
 }
 
@@ -40,7 +40,7 @@ export function HolidayBadge({ holiday, dimmed }: HolidayBadgeProps) {
           className={cn(
             'h-3.5 w-3.5 flex items-center justify-center rounded-[4px] text-[9px] font-bold leading-none cursor-help',
             holiday.isOffDay ? 'bg-holiday-bg text-holiday-fg' : 'bg-makeup-bg text-makeup-fg',
-            dimmed && 'opacity-60'
+            dimmed && 'bg-transparent'
           )}
         >
           {holiday.isOffDay ? '休' : '班'}

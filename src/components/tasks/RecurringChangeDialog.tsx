@@ -4,7 +4,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { DateTimeInput } from '@/components/DateTimeInput'
 import { cn } from '@/lib/utils'
 import { format, parseISO, isValid } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
@@ -61,7 +61,7 @@ export function RecurringChangeDialog({
       <DialogContent onClose={handleCancel}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <RotateCcw className="h-4 w-4 text-primary" />
+            <RotateCcw className="h-4 w-4 text-action-foreground" />
             {verb}重复任务
           </DialogTitle>
         </DialogHeader>
@@ -139,12 +139,12 @@ export function RecurringChangeDialog({
               <label className="text-xs text-muted-foreground">
                 新的重复截止日期（留空 = 不修改原截止日期）
               </label>
-              <Input
+              <DateTimeInput
                 type="date"
+                label="新的重复截止日期"
                 value={newRecurrenceEnd}
                 min={occurrenceDate}
                 onChange={(e) => setNewRecurrenceEnd(e.target.value)}
-                className="text-sm"
               />
               {endDateInvalid && (
                 <p className="text-[11px] text-destructive">截止日期不能早于当前日期</p>
@@ -178,13 +178,13 @@ function RadioDot({ checked, danger }: { checked: boolean; danger?: boolean }) {
     <div className={cn(
       'mt-0.5 shrink-0 h-4 w-4 rounded-full border-[1.5px] flex items-center justify-center transition-colors',
       checked
-        ? danger ? 'border-destructive' : 'border-primary'
-        : 'border-muted-foreground/40'
+        ? danger ? 'border-destructive' : 'border-action-foreground'
+        : 'border-muted-foreground'
     )}>
       {checked && (
         <div className={cn(
           'h-2 w-2 rounded-full',
-          danger ? 'bg-destructive' : 'bg-primary'
+          danger ? 'bg-destructive' : 'bg-action-foreground'
         )} />
       )}
     </div>

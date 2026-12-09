@@ -3,7 +3,7 @@ import { Plus, RefreshCw } from 'lucide-react'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { DateTimeInput } from '@/components/DateTimeInput'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { PrioritySelector } from './PrioritySelector'
@@ -97,7 +97,7 @@ export function TaskCreateDialog({ open, onOpenChange, defaultDate }: TaskCreate
             />
             <div>
               <label className="text-xs text-muted-foreground block mb-1">截止日期</label>
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <DateTimeInput type="date" label="截止日期" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
             <TaskProjectField value={projectId} onChange={setProjectId} />
             <PrioritySelector value={priority} onChange={setPriority} />

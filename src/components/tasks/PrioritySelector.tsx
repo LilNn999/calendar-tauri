@@ -20,16 +20,17 @@ export function PrioritySelector({ value, onChange }: PrioritySelectorProps) {
             <button
               key={p}
               type="button"
+              aria-pressed={value === p}
               title={cfg.label}
               onClick={() => onChange(p)}
               className={cn(
                 'relative flex flex-1 items-center justify-center py-1.5 rounded-xl text-xs font-medium transition-all duration-150 border',
                 value === p
-                  ? 'border-current bg-current/15 shadow-sm ' + cfg.color
+                  ? ['border-current shadow-sm', cfg.color, cfg.background]
                   : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
               )}
             >
-              <span className={cn('absolute left-1.5 h-1.5 w-1.5 rounded-full', cfg.dot)} />
+              <span className={cn('absolute left-1.5 h-1.5 w-1.5 rounded-full border border-current', cfg.dot)} />
               {cfg.label}
             </button>
           )

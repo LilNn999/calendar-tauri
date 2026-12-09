@@ -147,7 +147,7 @@ export function SubtaskInputList({ value, onChange, placeholder = '子任务…'
               type="button"
               onPointerDown={(e) => beginDrag(i, e)}
               title="拖拽调整顺序"
-              className="shrink-0 h-5 w-4 flex items-center justify-center rounded cursor-grab touch-none text-muted-foreground/40 hover:text-muted-foreground transition-colors"
+              className="shrink-0 h-5 w-4 flex items-center justify-center rounded cursor-grab touch-none text-muted-foreground hover:text-action-foreground focus-visible:text-action-foreground transition-colors"
             >
               <GripVertical className="h-3 w-3" />
             </button>
@@ -161,13 +161,13 @@ export function SubtaskInputList({ value, onChange, placeholder = '子任务…'
                   'shrink-0 h-3.5 w-3.5 rounded-[3px] border flex items-center justify-center transition-colors',
                   item.isCompleted
                     ? 'bg-success border-success'
-                    : 'border-current bg-current/10 hover:border-primary'
+                    : 'border-current bg-current/10 hover:border-action-foreground'
                 )}
               >
                 {item.isCompleted && (
                   <Check
                     key={popKeys.get(i) ?? 0}
-                    className={cn('h-2.5 w-2.5 text-white', popKeys.has(i) && 'task-check-pop')}
+                    className={cn('h-2.5 w-2.5 text-success-foreground', popKeys.has(i) && 'task-check-pop')}
                     strokeWidth={3.5}
                   />
                 )}

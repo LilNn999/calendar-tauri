@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Pin, PinOff, Minus, GripHorizontal, ExternalLink, SlidersHorizontal, Plus, X } from 'lucide-react'
 import { Slider } from '@/components/ui/slider'
+import { DateTimeInput } from '@/components/DateTimeInput'
 import { systemApi } from '@/api'
 import { WidgetTaskList } from './WidgetTaskList'
 import { WidgetCheckinRow } from './WidgetCheckinRow'
@@ -387,14 +388,14 @@ export function WidgetShell() {
 
       {/* 标题栏 */}
       <div
-        className="bg-surface-subtle/70 flex items-center justify-between px-3 py-2 flex-shrink-0 border-b border-border-subtle cursor-move select-none"
+        className="widget-toolbar bg-surface-subtle/70 flex items-center justify-between px-3 py-2 flex-shrink-0 border-b border-border-subtle cursor-move select-none"
         data-tauri-drag-region style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
       >
         <div className="flex-1 min-w-0 flex items-center gap-2">
-          <GripHorizontal className="h-3 w-3 text-muted-foreground/40" />
+          <GripHorizontal className="h-3 w-3 text-control-muted-foreground" />
           <div className="flex flex-col leading-tight">
-            <span className="text-xs font-semibold text-foreground">今日</span>
-            <span className="text-[10px] text-muted-foreground">{formatWidgetDate(today)}</span>
+            <span className="text-xs font-semibold text-control-fg">今日</span>
+            <span className="text-[10px] text-control-muted-foreground">{formatWidgetDate(today)}</span>
           </div>
         </div>
         <div
@@ -403,30 +404,32 @@ export function WidgetShell() {
         >
           <button
             onClick={() => setShowOpacitySlider(!showOpacitySlider)}
-            className="h-6 w-6 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+            aria-expanded={showOpacitySlider}
+            className="surface-action h-6 w-6 flex items-center justify-center rounded-full transition-colors"
             title="透明度"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
           </button>
           <button
             onClick={toggleAlwaysOnTop}
-            className="h-6 w-6 flex items-center justify-center rounded-full hover:bg-muted/60 transition-colors"
+            aria-pressed={alwaysOnTop}
+            className="surface-action h-6 w-6 flex items-center justify-center rounded-full transition-colors"
             title={alwaysOnTop ? '取消置顶' : '窗口置顶'}
           >
             {alwaysOnTop
-              ? <Pin className="h-3.5 w-3.5 text-primary" />
-              : <PinOff className="h-3.5 w-3.5 text-muted-foreground" />}
+              ? <Pin className="h-3.5 w-3.5" />
+              : <PinOff className="h-3.5 w-3.5" />}
           </button>
           <button
             onClick={() => systemApi.showMainWindow()}
-            className="h-6 w-6 flex items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-muted/60 transition-colors"
+            className="surface-action h-6 w-6 flex items-center justify-center rounded-full transition-colors"
             title="打开主窗口"
           >
             <ExternalLink className="h-3.5 w-3.5" />
           </button>
           <button
             onClick={() => systemApi.hideWidget()}
-            className="h-6 w-6 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+            className="surface-action h-6 w-6 flex items-center justify-center rounded-full transition-colors"
             title="隐藏悬浮窗"
           >
             <Minus className="h-3.5 w-3.5" />
@@ -440,7 +443,7 @@ export function WidgetShell() {
       {showOpacitySlider && (
         <div className="px-3 py-2 border-b border-border-subtle bg-surface-subtle/80 flex-shrink-0">
           <div className="flex-1 min-w-0 flex items-center gap-2">
-            <span className="text-[10px] text-muted-foreground w-8">透明度</span>
+            <span className="text-[10px] text-control-muted-foreground w-8">透明度</span>
             <Slider
               value={opacity}
               onValueChange={handleOpacityChange}
@@ -449,7 +452,7 @@ export function WidgetShell() {
               step={5}
               className="flex-1"
             />
-            <span className="text-[10px] text-muted-foreground w-7 text-right">{opacity}%</span>
+            <span className="text-[10px] text-control-muted-foreground w-7 text-right">{opacity}%</span>
           </div>
         </div>
       )}
@@ -489,16 +492,19 @@ export function WidgetShell() {
               className="control-inset h-8 w-full rounded-lg px-2 text-xs outline-none focus:ring-1 focus:ring-ring placeholder:text-muted-foreground"
             />
             <div className="flex items-center gap-1.5">
-              <input
+              <DateTimeInput
                 type="date"
+                label="日程日期"
+                compact
                 value={newDate}
                 onChange={(e) => setAddForm({ open: true, date: e.target.value || getActionDate() })}
-                className="control-inset h-7 flex-1 rounded-lg px-1.5 text-[11px] outline-none focus:ring-1 focus:ring-ring"
+                className="w-auto flex-1"
               />
               <select
                 value={newPriority}
                 onChange={(e) => setNewPriority(e.target.value as Priority)}
-                className="control-inset h-7 w-24 rounded-lg px-1 text-[11px] outline-none focus:ring-1 focus:ring-ring"
+                aria-label="日程优先级"
+                className="control-inset h-7 w-24 shrink-0 rounded-lg px-1 text-[11px] outline-none focus:ring-1 focus:ring-ring"
               >
                 {(Object.keys(PRIORITY_CONFIG) as Priority[]).map((p) => (
                   <option key={p} value={p}>{PRIORITY_CONFIG[p].label}优先级</option>
@@ -529,7 +535,7 @@ export function WidgetShell() {
               setProjectId(defaultTaskProjectId())
               setAddForm({ open: true, date: getActionDate() })
             }}
-            className="flex-shrink-0 flex items-center justify-center gap-1 rounded-full border border-dashed border-border-subtle text-[11px] text-muted-foreground hover:text-foreground hover:border-primary/50 hover:bg-surface-hover py-1 transition-colors"
+            className="surface-action flex-shrink-0 flex items-center justify-center gap-1 rounded-full border border-dashed border-border-subtle text-[11px] py-1 transition-colors"
           >
             <Plus className="h-3 w-3" /> 添加日程
           </button>

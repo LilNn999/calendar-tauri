@@ -104,7 +104,7 @@ export function WorkspaceManageDialog({ editor, onClose, onCloseAutoFocus }: Wor
                   所属公司
                   <select value={companyId} disabled={saving}
                     onChange={(event) => { setCompanyId(Number(event.target.value)); setError('') }}
-                    className="control-inset h-9 w-full rounded-xl bg-background px-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring">
+                    className="control-inset h-9 w-full rounded-xl px-3 text-sm outline-none focus:ring-2 focus:ring-ring">
                     {companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
                   </select>
                 </label>

@@ -51,7 +51,7 @@ function Select({ value, onValueChange, children, placeholder, className, disabl
         <span className={selectedItem ? '' : 'text-muted-foreground'}>
           {selectedItem ? selectedItem.label : placeholder}
         </span>
-        <ChevronDown className={cn('h-4 w-4 opacity-50 transition-transform duration-150', open && 'rotate-180')} />
+        <ChevronDown className={cn('h-4 w-4 text-control-muted-foreground transition-transform duration-150', open && 'rotate-180')} />
       </button>
       {open && (
         <div className="absolute z-50 mt-1.5 w-full rounded-xl border border-border-subtle bg-surface-raised text-popover-foreground overflow-hidden" style={{ boxShadow: 'var(--shadow-lg)' }}>

@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef } from 'react'
 import { motion, AnimatePresence } from '@/lib/motion'
 import { X, Plus, RotateCcw, CheckCheck } from 'lucide-react'
-import { Input } from '@/components/ui/input'
+import { DateTimeInput } from '@/components/DateTimeInput'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { PrioritySelector } from './PrioritySelector'
@@ -157,11 +157,11 @@ export function TaskCreationSidebar() {
 
                 <div>
                   <label className="text-xs text-muted-foreground block mb-1">截止日期</label>
-                  <Input
+                  <DateTimeInput
                     type="date"
+                    label="截止日期"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
-                    className="text-sm"
                   />
                 </div>
 

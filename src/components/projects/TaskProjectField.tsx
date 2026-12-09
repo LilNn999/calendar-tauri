@@ -30,7 +30,7 @@ export function TaskProjectField({ value, onChange }: { value: number; onChange:
         aria-label="任务所属项目"
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="control-inset h-9 w-full rounded-xl px-3 bg-background text-foreground text-sm outline-none focus:ring-2 focus:ring-ring"
+        className="control-inset h-9 w-full rounded-xl px-3 text-sm outline-none focus:ring-2 focus:ring-ring"
       >
         {companies.map((company) => {
           const children = projects.filter((project) => project.companyId === company.id)

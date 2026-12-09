@@ -194,13 +194,7 @@ export function MonthlyDayStatsPopover({
         aria-expanded={open}
         aria-controls={POPUP_ID}
         title="本月天数统计"
-        className={cn(
-          'ml-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          open
-            ? 'text-makeup-fg bg-makeup-bg'
-            : 'text-muted-foreground hover:text-makeup-fg hover:bg-makeup-bg',
-        )}
+        className="surface-action ml-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors"
         onClick={() => (open ? closeNow() : onOpenChange(true))}
         onPointerEnter={(event) => {
           if (event.pointerType === 'touch') return

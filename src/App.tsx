@@ -55,10 +55,10 @@ export function App() {
 
       {/* 全屏提示横幅 */}
       {showFullscreenBanner && (
-        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2 rounded-full bg-black/70 backdrop-blur-xl text-white text-xs shadow-lg animate-in fade-in slide-in-from-top-2 duration-200">
-          <Maximize className="h-3.5 w-3.5 opacity-70" />
-          <span>已进入全屏，按 <kbd className="bg-white/20 px-2 py-0.5 rounded-full text-[11px] font-mono">ESC</kbd> 退出</span>
-          <button onClick={() => setShowFullscreenBanner(false)} className="ml-1 opacity-60 hover:opacity-100">
+        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2 rounded-full border border-border-subtle bg-popover text-popover-foreground text-xs shadow-lg animate-in fade-in slide-in-from-top-2 duration-200">
+          <Maximize className="h-3.5 w-3.5" />
+          <span>已进入全屏，按 <kbd className="bg-surface-inset px-2 py-0.5 rounded-full text-control-fg text-[11px] font-mono">ESC</kbd> 退出</span>
+          <button onClick={() => setShowFullscreenBanner(false)} aria-label="关闭全屏提示" className="ml-1 text-muted-foreground hover:text-action-foreground">
             <X className="h-3 w-3" />
           </button>
         </div>

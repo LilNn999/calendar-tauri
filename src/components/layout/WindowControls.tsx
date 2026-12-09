@@ -58,20 +58,20 @@ export function WindowControls() {
   if (isFullscreen) return null
 
   const ctrlCls =
-    'h-8 w-9 flex items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground'
+    'h-8 w-9 flex cursor-pointer items-center justify-center rounded-lg transition-colors duration-150'
 
   return (
     <div className="flex items-center gap-0.5 ml-1 select-none">
-      <button onClick={() => win?.minimize()} title="最小化" className={ctrlCls}>
+      <button onClick={() => win?.minimize()} title="最小化" className={cn(ctrlCls, 'surface-action')}>
         <Minus className="h-4 w-4" />
       </button>
-      <button onClick={() => win?.toggleMaximize()} title={isMaximized ? '还原' : '最大化'} className={ctrlCls}>
+      <button onClick={() => win?.toggleMaximize()} title={isMaximized ? '还原' : '最大化'} className={cn(ctrlCls, 'surface-action')}>
         {isMaximized ? <Copy className="h-3.5 w-3.5" /> : <Square className="h-3.5 w-3.5" />}
       </button>
       <button
         onClick={() => win?.close()}
         title="关闭"
-        className={cn(ctrlCls, 'hover:bg-destructive hover:text-white')}
+        className={cn(ctrlCls, 'text-header-muted-foreground hover:bg-destructive hover:text-destructive-foreground focus-visible:bg-destructive focus-visible:text-destructive-foreground focus-visible:outline-header-active-foreground')}
       >
         <X className="h-4 w-4" />
       </button>

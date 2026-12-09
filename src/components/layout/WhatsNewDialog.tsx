@@ -14,7 +14,7 @@ function VersionBody({ note }: { note: VersionNote }) {
     <div className="flex flex-col gap-3">
       {note.features && note.features.length > 0 && (
         <div>
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-primary mb-1.5">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-action-foreground mb-1.5">
             <Plus className="h-3.5 w-3.5" />
             新增 / 优化
           </p>
@@ -27,7 +27,7 @@ function VersionBody({ note }: { note: VersionNote }) {
       )}
       {note.fixes && note.fixes.length > 0 && (
         <div>
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-warning mb-1.5">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-warning-fg mb-1.5">
             <Wrench className="h-3.5 w-3.5" />
             问题修复
           </p>
@@ -85,7 +85,7 @@ export function WhatsNewDialog({ open: openProp, onOpenChange }: WhatsNewDialogP
       <DialogContent onClose={handleClose}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary" />
+            <Sparkles className="h-4 w-4 text-action-foreground" />
             日历 v{CURRENT_VERSION} 更新内容
           </DialogTitle>
         </DialogHeader>
