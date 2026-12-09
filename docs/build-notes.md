@@ -639,3 +639,39 @@
 - 模板校验：生成的 `installer.nsi`（945 行）对比打包前备份的 0.13.0 基线仅 3 行预期变化——`VERSION`（0.13.0 → 0.13.1）、`VERSIONWITHBUILD`（0.13.0.0 → 0.13.1.0）、`ESTIMATEDSIZE`（5294 → 5295 KiB）；其余 942 行完全一致，覆盖升级默认项、带版本窗口标题与 `NSIS_HOOK_PREINSTALL` 均保持。
 - 数据检查：`dist` 无 `.db`/`.sqlite`/`.sqlite3` 文件，`bundle.resources` 未配置；安装包不携带数据库或用户数据。
 - 注意事项：安装包与测试窗口均未由代理启动，正在运行的正式版进程（`D:\日历\calendar-tauri.exe`）未受影响；由用户自行双击 `安装包/日历_0.13.1_x64-setup.exe` 覆盖升级安装。
+
+## 2026-12-05 0.13.2 本地待实测版
+
+- 时间：2026-12-05 21:04:25（北京时间，完成本地安装包交付与校验）。
+- 分支：`feat/company-hierarchy`；基线提交：`24ecb61`（本次改动留在本地工作区，待用户安装测试确认无误后再提交、同步 README 下载链接并推送 GitHub 与 `v0.13.2` 标签）。
+- 版本：`0.13.2`（纯修复，按规范递增修订号；`package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`、`src/data/whatsNew.ts`、`CHANGELOG.md` 同步一致）。
+- 命令：`npm test`；`npm run build`；`cargo test --manifest-path src-tauri/Cargo.toml`；`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`；`npm run tauri build`；`node scripts/check-test-build-stale.mjs`。
+- 正式构建：成功，退出码 0，前端生产构建 5.34 秒，Cargo release 编译 2 分 26 秒，总耗时 164.80 秒，NSIS 打包成功。
+- 安装包源文件：`src-tauri/target/release/bundle/nsis/日历_0.13.2_x64-setup.exe`。
+- 已交付：`安装包/日历_0.13.2_x64-setup.exe`，2,323,488 bytes（约 2.22 MiB）。
+- SHA256：`19AF22BD904918AA36C8302013AF2FB54A4C32CF5B78EE552CB45997BC4666D9`；源文件与交付副本一致，Windows 文件版本与产品版本均为 `0.13.2`。
+- 测试版主程序：`src-tauri/target/release/calendar-tauri.exe`，5,422,592 bytes（约 5.17 MiB），Windows 文件版本与产品版本均为 `0.13.2`，SHA256 `597866D3CC687F647EB9815DED78CC95EE63DCC3FA0FB99EF8D576275E44F85D`；`node scripts/check-test-build-stale.mjs` 输出 `0`。
+- 本次改动：修复深色皮肤下日期/时间选择按钮几乎不可见的问题，封装统一 `src/components/DateTimeInput.tsx` 接管全仓 9 处日期与 2 处时间输入并在 `src/lib/theme.tsx` 与 `src/styles/globals.css` 同步 `color-scheme`；同步全面修复 6 套皮肤 × 日间/夜间（12 套主题）下的图标颜色搭配，包括引入 `--action-foreground`、`--success-foreground` 与表面交互令牌 `.surface-action`，消除 `bg-primary`/`bg-success` 等处硬编码 `text-white`、修复中国红浅色/温暖原木浅色/报纸印刷深色标题栏与侧栏及悬浮窗图标对比度，并优化原生 `<select>` 配色与低透明度可交互图标；新增 `src/lib/theme-contrast.test.ts` 与 `src/lib/theme-controls.test.ts` 共 31 项测试及 `docs/theme-validation.md`。
+- 公告：在 `src/data/whatsNew.ts` 新增 0.13.2 版本公告（3 条修复说明），保留全部历史版本公告。
+- 验证：前端 `npm test` 195/195 通过（含 12 套主题 WCAG 2.1 对比度与控件契约 31 项新测试），Rust `cargo test` 19/19 通过，`cargo fmt --check` 通过，`npm run build` 无错误；宿主机本地预览（`http://127.0.0.1:4173/` 与 `/?preview=floating`）真实 Chromium 浏览器验收通过，覆盖 `cny/dark` 编辑任务弹窗日期按钮单图标清晰可辨与悬停/焦点态、全 12 套主题 `html` 类名与 `color-scheme`、`cny/light` / `neu/light` / `warm-wood/light` / `press/dark` / `vapor` 视觉清晰度、280px 窄宽悬浮窗日期与时间单图标布局，零控制台与网络错误。
+- 模板校验：生成的 `installer.nsi`（945 行）对比打包前备份的 0.13.1 基线仅 2 行预期变化——`VERSION`（0.13.1 → 0.13.2）、`VERSIONWITHBUILD`（0.13.1.0 → 0.13.2.0）；`ESTIMATEDSIZE` 保持 `5295` KiB，其余 943 行完全一致，覆盖升级默认项、带版本窗口标题与 `NSIS_HOOK_PREINSTALL` 均保持。
+- 数据检查：`dist` 无 `.db`/`.sqlite`/`.sqlite3` 文件，`bundle.resources` 未配置；安装包不携带数据库或用户数据。
+- 注意事项：安装包与测试窗口均未由代理启动，未推送至 GitHub；请用户自行双击 `安装包/日历_0.13.2_x64-setup.exe` 覆盖安装并在真实 Windows WebView2 中实测确认，无误后再提交、更新 README 下载表并同步 GitHub 与 `v0.13.2` 标签。
+
+## 2026-12-09 0.13.2 正式版
+
+- 时间：2026-12-09 20:11:51（北京时间，完成正式安装包交付与校验）。
+- 分支：`feat/company-hierarchy`；发布源码提交：`f90595d9306f8c60956b1df00bf717963cad5b34`（`release: 0.13.2 修复深色主题日期按钮、全套皮肤对比度与编辑任务多行展开`），构建记录另行提交，并快进同步至 GitHub `main` 与标签 `v0.13.2`。
+- 版本：`0.13.2`（合并 12 月 5 日主题与控件修复及本次编辑任务多行标题修复，按规范递增修订号；`package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`、`src/data/whatsNew.ts`、`CHANGELOG.md`、`README.md` 同步一致）。
+- 命令：`npm test`；`npm run build`；`cargo test --manifest-path src-tauri/Cargo.toml`；`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`；`npm run tauri build`；`node scripts/check-test-build-stale.mjs`。
+- 正式构建：成功，退出码 0，前端生产构建 4.40 秒，Cargo release 编译 2 分 04 秒，总耗时 139.60 秒，NSIS 打包成功。
+- 安装包源文件：`src-tauri/target/release/bundle/nsis/日历_0.13.2_x64-setup.exe`。
+- 已交付：`安装包/日历_0.13.2_x64-setup.exe`，2,323,290 bytes（约 2.22 MiB）。
+- SHA256：`0A26DA14F1097E758AAAA92885AD2A56BB29BDADB8754050AD7E9AEFA978B753`；源文件与交付副本一致，Windows 文件版本与产品版本均为 `0.13.2`。
+- 测试版主程序：`src-tauri/target/release/calendar-tauri.exe`，5,423,104 bytes（约 5.17 MiB），Windows 文件版本与产品版本均为 `0.13.2`，SHA256 `09EB5DDA3D10B7476A35CF5BFEE7381EE8935B4A6E697C90AC6A258EB8388100`；`node scripts/check-test-build-stale.mjs` 输出 `0`。
+- 本次改动：在 12 月 5 日 `0.13.2` 本地待实测版（深色皮肤日期/时间按钮统一至 `DateTimeInput`、同步 `color-scheme` 与 6 套皮肤 × 12 套主题图标对比度修复）基础上，新增修复编辑任务（含循环任务）弹窗中多行任务标题被折叠截断的问题——提取 `src/lib/textarea.ts`（`syncTextareaHeight`，重置 `auto` 回缩、`border-box` 补计上下边框并 `Math.ceil` 取整），在 `src/components/tasks/TaskEditDialog.tsx` 中改为 `useLayoutEffect([open, task])` 回填、`useLayoutEffect([open, title])` 与下一帧 `requestAnimationFrame` 同步高度、按 `clientWidth` 守卫的 `ResizeObserver` 响应窗口宽度变化并增加 `shrink-0`；新增 `src/lib/textarea.test.ts` 7 项单元测试。
+- 公告：在 `src/data/whatsNew.ts` 更新 `0.13.2` 版本公告日期为 `2026-12-09` 并合并补充多行标题展开修复条目（共 4 条修复说明），保留全部历史版本公告。
+- 验证：前端 `npm test` 202/202 通过（含主题 31 项 + 标题自适应 7 项），Rust `cargo test` 通过，`cargo fmt --check` 通过，`npm run build` 无错误；多行标题修复已在测试窗口由用户实测确认通过。
+- 模板校验：生成的 `installer.nsi`（945 行）对比 2026-12-05 的 `0.13.2` 基线仅 1 行预期变化（`ESTIMATEDSIZE` `5295` → `5296` KiB），相对 `0.13.1` 正式基线仅 3 行预期变化（`VERSION` `0.13.1` → `0.13.2`、`VERSIONWITHBUILD` `0.13.1.0` → `0.13.2.0`、`ESTIMATEDSIZE` `5295` → `5296` KiB）；其余 942 行完全一致，覆盖升级默认项、带版本窗口标题与 `NSIS_HOOK_PREINSTALL` 均保持。
+- 数据检查：`dist` 无 `.db`/`.sqlite`/`.sqlite3` 文件，`bundle.resources` 未配置；安装包不携带数据库或用户数据。
+- 注意事项：安装包与测试窗口均未由代理启动，正在运行的正式版进程未受影响；由用户自行双击 `安装包/日历_0.13.2_x64-setup.exe` 覆盖升级安装；源码与 `v0.13.2` 标签已同步 GitHub，触发 4 端自动发版工作流。
