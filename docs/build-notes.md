@@ -675,3 +675,21 @@
 - 模板校验：生成的 `installer.nsi`（945 行）对比 2026-12-05 的 `0.13.2` 基线仅 1 行预期变化（`ESTIMATEDSIZE` `5295` → `5296` KiB），相对 `0.13.1` 正式基线仅 3 行预期变化（`VERSION` `0.13.1` → `0.13.2`、`VERSIONWITHBUILD` `0.13.1.0` → `0.13.2.0`、`ESTIMATEDSIZE` `5295` → `5296` KiB）；其余 942 行完全一致，覆盖升级默认项、带版本窗口标题与 `NSIS_HOOK_PREINSTALL` 均保持。
 - 数据检查：`dist` 无 `.db`/`.sqlite`/`.sqlite3` 文件，`bundle.resources` 未配置；安装包不携带数据库或用户数据。
 - 注意事项：安装包与测试窗口均未由代理启动，正在运行的正式版进程未受影响；由用户自行双击 `安装包/日历_0.13.2_x64-setup.exe` 覆盖升级安装；源码与 `v0.13.2` 标签已同步 GitHub，触发 4 端自动发版工作流。
+
+## 2026-12-25 0.14.0 正式版
+
+- 时间：2026-12-25 15:25:04（北京时间，完成正式安装包交付与校验）。
+- 分支：`feat/company-hierarchy`；发布源码提交：`2a618d5e766b61d2e683e4dc41a9732ef9a79ad8`（`release: 0.14.0 新增桌面热敏小票便签系统`），构建记录另行提交，并快进同步至 GitHub `main` 与标签 `v0.14.0`。
+- 版本：`0.14.0`（新增桌面热敏小票便签系统，按语义化版本递增次版本号；`package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`、`src/data/whatsNew.ts`、`CHANGELOG.md`、`README.md` 同步一致）。
+- 命令：`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`；`npm run test`；`npm run build`；`cargo test --manifest-path src-tauri/Cargo.toml`；`npm run tauri build`；`node scripts/check-test-build-stale.mjs`。
+- 正式构建：成功，退出码 0，前端生产构建 10.27 秒，Cargo release 编译 3 分 08 秒，总耗时 3 分 43 秒，NSIS 打包成功。
+- 安装包源文件：`src-tauri/target/release/bundle/nsis/日历_0.14.0_x64-setup.exe`。
+- 已交付：`安装包/日历_0.14.0_x64-setup.exe`，2,378,964 bytes（约 2.27 MiB）。
+- SHA256：`C8DD7D2FB4C341F3C14EBC09837F89A80D79882346B6A812FCBBB6A6F1D5D711`；源文件与交付副本一致，Windows 文件版本与产品版本均为 `0.14.0`。
+- 测试版主程序：`src-tauri/target/release/calendar-tauri.exe`，5,610,496 bytes（约 5.35 MiB），Windows 文件版本与产品版本均为 `0.14.0`，SHA256 `1D7CE353B012359814457D88006BB1426148A91FEBE5094DF505ACD8C8B782C4`；`node scripts/check-test-build-stale.mjs` 输出 `0`。
+- 本次改动：新增桌面热敏小票便签系统（保留现有悬浮窗）——Rust 端新增 `src-tauri/src/receipt_windows.rs` 管理三类独立透明窗（`receipt-printer` 启动预创建隐藏并拦截关闭为隐藏、`receipt-<id>` 与 `receipt-stack` 全异步 `spawn_blocking` 加锁建窗，彻底杜绝 Windows WebView2 主线程死锁）与原生 2× PNG 保存；修复 `commands.rs` 中 `Shortcut::to_string()` 格式不匹配导致全局快捷键失效的问题，改为逐键独立 `on_shortcut` 容错注册（`Alt+Q`、`Alt+R` 冲突兜底 `Alt+Shift+R`、`Ctrl+Shift+M`）并在前端补充窗口内 `Alt+R` / `Esc` 兜底；前端新增双轨数据模型与 SQLite v5 迁移（`receipt_notes` / `receipt_task_links`，修复 `db.ts` 旧版 `version >= 4` 早退守卫），支持自由小票（在线编辑与完成后一键写入对应项目那一天）与日历联动小票（支持任务、子任务及全部四类每日打卡[开关/数值/文字/时间]与每日备注全端实时同步，删除小票不删原任务）；提供 60fps 阻尼弹簧走纸与三手势切纸、3 套票面质感（经典极简/复古热敏/棉纸活版）、4 种 60fps 物理归档特效（揉成纸团/斜向纤维撕裂/双次真 3D 对折/盖戳淡出）与设置页一键试看、Web Audio 分段合成音效及宽幅小票箱（含 2× 高清 PNG 导出）。
+- 公告：在 `src/data/whatsNew.ts` 新增 `0.14.0` 版本公告（4 条功能说明 + 1 条快捷键修复说明，日期 `2026-12-25`），保留全部历史版本公告。
+- 验证：前端 `npm run test` 209/209 通过（含小票逻辑、SQLite v4→v5 迁移及 UI 控件契约回归），Rust `cargo test` 通过，`cargo fmt --check` 通过，`npm run build` 无错误；热敏打印机呼出、打印切纸、打卡联动与归档动效由用户在测试窗口验收确认后发布，正式包覆盖升级安装由用户自行复验。
+- 模板校验：生成的 `installer.nsi`（945 行）对比打包前备份的 `0.13.2` 基线仅 3 行预期变化——`VERSION`（`0.13.2` → `0.14.0`）、`VERSIONWITHBUILD`（`0.13.2.0` → `0.14.0.0`）、`ESTIMATEDSIZE`（`5296` → `5479` KiB）；其余 942 行完全一致，覆盖升级默认项、带版本窗口标题与 `NSIS_HOOK_PREINSTALL` 均保持。
+- 数据检查：`dist` 无 `.db`/`.sqlite`/`.sqlite3` 文件，`bundle.resources` 未配置；安装包不携带数据库或用户数据。
+- 注意事项：安装包与测试窗口均未由代理启动，正在运行的正式版进程（`D:\日历\calendar-tauri.exe`）未受影响；由用户自行双击 `安装包/日历_0.14.0_x64-setup.exe` 覆盖升级安装；源码与 `v0.14.0` 标签同步推送至 GitHub，触发 4 端自动发版工作流。
