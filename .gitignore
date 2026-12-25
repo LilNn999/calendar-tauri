@@ -13,8 +13,5 @@ screen-check.png
 screenshot.jpg
 # Codex 本地模型配置
 .codex-models-override.json
-# 迁移工具构建产物
-scripts/legacy-migrate/target/
 # 安装包与编译产物
 安装包/
-导入旧版数据.exe
