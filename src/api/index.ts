@@ -8,6 +8,10 @@ import type {
 import type {
   TaskExportOptions, TaskExportSnapshot, TaskPdfRequest, TaskPdfResult,
 } from '@/lib/task-export-model'
+import type {
+  CreateReceiptPayload, ReceiptNote, ReceiptPngSaveResult, ReceiptPrefs,
+  ReceiptPrinterPresetPayload, UpdateReceiptPayload,
+} from '@/lib/receipts'
 
 // 类型化的 invoke 封装
 function invoke<T>(channel: string, ...args: unknown[]): Promise<T> {
@@ -134,4 +138,30 @@ export const systemApi = {
   /** 桌面原生保存 PDF；浏览器环境由 ipc-bridge 返回明确的不可用错误。 */
   exportTaskPdf: (request: TaskPdfRequest) =>
     invoke<TaskPdfResult>(IPC.SYSTEM_EXPORT_TASK_PDF, request),
+}
+
+// ==================== 桌面小票 API ====================
+export const receiptsApi = {
+  list: () => invoke<ReceiptNote[]>(IPC.RECEIPTS_LIST),
+  get: (id: number) => invoke<ReceiptNote | null>(IPC.RECEIPTS_GET, id),
+  create: (payload: CreateReceiptPayload) => invoke<ReceiptNote>(IPC.RECEIPTS_CREATE, payload),
+  update: (id: number, patch: UpdateReceiptPayload) => invoke<ReceiptNote | null>(IPC.RECEIPTS_UPDATE, id, patch),
+  delete: (id: number) => invoke<void>(IPC.RECEIPTS_DELETE, id),
+  commitFreeformToCalendar: (id: number) =>
+    invoke<{ receipt: ReceiptNote | null; createdCount: number }>(IPC.RECEIPTS_COMMIT_FREEFORM_TO_CALENDAR, id),
+  getPrefs: () => invoke<ReceiptPrefs>(IPC.RECEIPTS_GET_PREFS),
+  savePrefs: (patch: Partial<ReceiptPrefs>) => invoke<ReceiptPrefs>(IPC.RECEIPTS_SAVE_PREFS, patch),
+  togglePrinter: () => invoke<void>(IPC.SYSTEM_RECEIPT_TOGGLE_PRINTER),
+  showPrinter: (preset?: ReceiptPrinterPresetPayload) => invoke<void>(IPC.SYSTEM_RECEIPT_SHOW_PRINTER, preset),
+  takePrinterPreset: () => invoke<string | null>(IPC.SYSTEM_RECEIPT_TAKE_PRINTER_PRESET),
+  hidePrinter: () => invoke<void>(IPC.SYSTEM_RECEIPT_HIDE_PRINTER),
+  setPrinterPinned: (pinned: boolean) => invoke<void>(IPC.SYSTEM_RECEIPT_SET_PRINTER_PINNED, pinned),
+  openCardWindow: (args: { id: number; width: number; height: number; posX: number | null; posY: number | null; alwaysOnTop: boolean }) =>
+    invoke<void>(IPC.SYSTEM_RECEIPT_OPEN_CARD, args),
+  closeCardWindow: (id: number) => invoke<void>(IPC.SYSTEM_RECEIPT_CLOSE_CARD, id),
+  setCardTop: (id: number, alwaysOnTop: boolean) => invoke<void>(IPC.SYSTEM_RECEIPT_SET_CARD_TOP, id, alwaysOnTop),
+  syncStackWindow: (visible: boolean) => invoke<void>(IPC.SYSTEM_RECEIPT_SYNC_STACK, visible),
+  toggleAllDesktop: () => invoke<void>(IPC.SYSTEM_RECEIPT_TOGGLE_ALL_DESKTOP),
+  savePng: (base64Png: string, defaultFileName: string) =>
+    invoke<ReceiptPngSaveResult>(IPC.SYSTEM_RECEIPT_SAVE_PNG, { base64Png, defaultFileName }),
 }

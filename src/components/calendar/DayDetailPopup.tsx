@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef } from 'react'
 import { motion, AnimatePresence } from '@/lib/motion'
-import { X, Plus, FileText, RefreshCw } from 'lucide-react'
+import { X, Plus, FileText, RefreshCw, Printer } from 'lucide-react'
+import { receiptsApi } from '@/api'
 import { format, parseISO } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import { checkinActiveOn, toDateString } from '@/lib/utils'
@@ -119,6 +120,16 @@ export function DayDetailPopup({ date, definitions, onClose, onTaskToggle, onAft
               <div className="flex items-center justify-between px-4 py-3 border-b border-border-subtle bg-surface-subtle/80">
                 <span className="font-bold text-sm">{dateLabel}</span>
                 <div className="flex items-center gap-1">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      if (date) void receiptsApi.showPrinter({ mode: 'linked', sourceType: 'date', date })
+                    }}
+                    className="h-7 w-7 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                    title="把当天待办打印成热敏小票"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                  </button>
                   <Button
                     variant="ghost"
                     size="sm"

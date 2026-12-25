@@ -370,7 +370,7 @@ test('v3 数据库经 SqliteDb 无损迁移到 v4，重跑保留新归属与自�
       .map((table) => database.prepare(`SELECT * FROM ${table}`).all())
     const db = new dataLayer.SqliteDb()
     await db.connect()
-    assert.equal(database.prepare('PRAGMA user_version').get()!.user_version, 4)
+    assert.equal(database.prepare('PRAGMA user_version').get()!.user_version, 5)
     assert.deepEqual((await db.listProjects())[1], { id: 17, companyId: 1, name: '旧项目', createdAt: '2026-10-01' })
     assert.deepEqual(['tasks', 'subtasks', 'task_occurrences', 'subtask_occurrences']
       .map((table) => database.prepare(`SELECT * FROM ${table}`).all()), originalData)

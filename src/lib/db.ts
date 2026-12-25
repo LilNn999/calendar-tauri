@@ -26,6 +26,20 @@ import {
   type TaskExportSnapshot,
 } from "@/lib/task-export-model";
 import { readTaskExportRaw } from "@/lib/task-export-query";
+import { migrateReceiptsV5 } from "@/lib/receipt-migration";
+import {
+  buildFreeformCalendarPayloads,
+  type CreateReceiptPayload,
+  type ReceiptNote,
+  type UpdateReceiptPayload,
+} from "@/lib/receipts";
+import {
+  sqliteCreateReceipt,
+  sqliteDeleteReceipt,
+  sqliteGetReceipt,
+  sqliteListReceipts,
+  sqliteUpdateReceipt,
+} from "@/lib/receipt-db";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -221,6 +235,12 @@ export interface Db {
   taskTrend(range: TimeRange, scope?: WorkspaceScope): Promise<import("@/shared/types").TaskTrendStats[]>;
   listAchievements(): Promise<Array<{ id: number; key: string; title: string; description: string; icon: string; earned: boolean; earnedAt: string | null }>>;
   checkAndUnlockAchievements(): Promise<Array<{ id: number; key: string; title: string; description: string; icon: string; earned: boolean; earnedAt: string | null }>>;
+  listReceipts(): Promise<ReceiptNote[]>;
+  getReceipt(id: number): Promise<ReceiptNote | null>;
+  createReceipt(payload: CreateReceiptPayload): Promise<ReceiptNote>;
+  updateReceipt(id: number, patch: UpdateReceiptPayload): Promise<ReceiptNote | null>;
+  deleteReceipt(id: number): Promise<void>;
+  commitFreeformReceiptToCalendar(id: number): Promise<{ receipt: ReceiptNote | null; createdCount: number }>;
   getSetting<T>(key: string, fallback: T): Promise<T>;
   setSetting(key: string, value: unknown): Promise<void>;
   dbInfo(): string;
@@ -388,7 +408,7 @@ export class SqliteDb implements Db {
   private async migrate() {
     const rows = await this.db.select<{ user_version: number }[]>("PRAGMA user_version");
     const version = rows[0]?.user_version ?? 0;
-    if (version >= 4) return;
+    if (version >= 5) return;
     if (version < 1) {
     const sql = `
       CREATE TABLE IF NOT EXISTS tasks (
@@ -487,6 +507,7 @@ export class SqliteDb implements Db {
     if (version < 3) await migrateProjects(this.db);
     if (version < 4) await migrateCompanies(this.db, { rebuild: rebuildProjects, finalize: finalizeCompanies },
       isTauri ? () => invokeCore<void>('migrate_companies') : undefined);
+    if (version < 5) await migrateReceiptsV5(this.db);
   }
 
   async listCompanies(): Promise<Company[]> {
@@ -1594,6 +1615,49 @@ export class SqliteDb implements Db {
     return { id: def.id as number, key: def.key as string, title: def.title as string, description: def.description as string, icon: def.icon as string, earned: true, earnedAt: nowIso() };
   }
 
+  async listReceipts(): Promise<ReceiptNote[]> {
+    return sqliteListReceipts(this.db);
+  }
+
+  async getReceipt(id: number): Promise<ReceiptNote | null> {
+    return sqliteGetReceipt(this.db, id);
+  }
+
+  async createReceipt(payload: CreateReceiptPayload): Promise<ReceiptNote> {
+    await this.requireProject(payload.projectId || DEFAULT_PROJECT_ID);
+    return sqliteCreateReceipt(this.db, payload, nowIso());
+  }
+
+  async updateReceipt(id: number, patch: UpdateReceiptPayload): Promise<ReceiptNote | null> {
+    if (patch.projectId !== undefined) await this.requireProject(patch.projectId);
+    return sqliteUpdateReceipt(this.db, id, patch, nowIso());
+  }
+
+  async deleteReceipt(id: number): Promise<void> {
+    await sqliteDeleteReceipt(this.db, id);
+  }
+
+  async commitFreeformReceiptToCalendar(id: number): Promise<{ receipt: ReceiptNote | null; createdCount: number }> {
+    const receipt = await this.getReceipt(id);
+    if (!receipt || receipt.kind !== "freeform" || receipt.syncedToCalendarAt) {
+      return { receipt, createdCount: 0 };
+    }
+    const payloads = buildFreeformCalendarPayloads(receipt);
+    let createdCount = 0;
+    for (const p of payloads) {
+      const created = await this.createTask(p);
+      await this.updateTask(created.id, { isCompleted: true });
+      if (created.subtasks?.length) {
+        for (const st of created.subtasks) {
+          await this.toggleSubtask(st.id, receipt.noteDate, true);
+        }
+      }
+      createdCount += 1;
+    }
+    const updated = await this.updateReceipt(id, { syncedToCalendarAt: nowIso() });
+    return { receipt: updated, createdCount };
+  }
+
   async getSetting<T>(key: string, fallback: T): Promise<T> {
     const rows = await this.db.select<SqlRow[]>(`SELECT value FROM settings WHERE key = ?`, [key]);
     if (!rows.length) return fallback;
@@ -1629,6 +1693,8 @@ export class MemoryDb implements Db {
   private notes: DailyNote[] = [];
   private achievementDefs: Array<{ id: number; key: string; title: string; description: string; icon: string }> = [];
   private earned: Array<{ definitionId: number; earnedAt: string }> = [];
+  private receipts: ReceiptNote[] = [];
+  private nextReceiptId = 1;
   private settings: Record<string, string> = {};
   private nextId = 1;
 
@@ -2233,6 +2299,88 @@ export class MemoryDb implements Db {
       }
     }
     return unlocked;
+  }
+
+  async listReceipts(): Promise<ReceiptNote[]> {
+    return this.receipts
+      .filter((r) => !r.deletedAt)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id)
+      .map((r) => ({ ...r, items: r.items.map((i) => ({ ...i })), linkedTasks: r.linkedTasks.map((l) => ({ ...l })) }));
+  }
+
+  async getReceipt(id: number): Promise<ReceiptNote | null> {
+    const found = this.receipts.find((r) => r.id === id && !r.deletedAt);
+    return found
+      ? { ...found, items: found.items.map((i) => ({ ...i })), linkedTasks: found.linkedTasks.map((l) => ({ ...l })) }
+      : null;
+  }
+
+  async createReceipt(payload: CreateReceiptPayload): Promise<ReceiptNote> {
+    const now = nowIso();
+    const rec: ReceiptNote = {
+      id: this.nextReceiptId++,
+      kind: payload.kind,
+      projectId: payload.projectId || DEFAULT_PROJECT_ID,
+      noteDate: payload.noteDate,
+      title: payload.title ?? "",
+      listStyle: payload.listStyle ?? "checklist",
+      items: (payload.items ?? []).map((it, i) => ({ ...it, sortOrder: it.sortOrder ?? i })),
+      linkedMeta: payload.linkedMeta ?? null,
+      linkedTasks: (payload.linkedTasks ?? []).map((l, i) => ({ ...l, sortOrder: l.sortOrder ?? i })),
+      status: "desktop",
+      stackOrder: 0,
+      alwaysOnTop: Boolean(payload.alwaysOnTop),
+      posX: payload.posX ?? null,
+      posY: payload.posY ?? null,
+      stylePreset: payload.stylePreset ?? null,
+      paperColor: payload.paperColor ?? null,
+      tapeStyle: payload.tapeStyle ?? null,
+      paperWidth: payload.paperWidth ?? null,
+      fontFamily: payload.fontFamily ?? null,
+      fontSize: payload.fontSize ?? null,
+      showTimestamp: payload.showTimestamp !== false,
+      showBarcode: payload.showBarcode !== false,
+      archiveEffect: null,
+      syncedToCalendarAt: null,
+      archivedAt: null,
+      deletedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.receipts.push(rec);
+    return (await this.getReceipt(rec.id))!;
+  }
+
+  async updateReceipt(id: number, patch: UpdateReceiptPayload): Promise<ReceiptNote | null> {
+    const idx = this.receipts.findIndex((r) => r.id === id && !r.deletedAt);
+    if (idx < 0) return null;
+    this.receipts[idx] = { ...this.receipts[idx], ...patch, updatedAt: nowIso() };
+    return this.getReceipt(id);
+  }
+
+  async deleteReceipt(id: number): Promise<void> {
+    this.receipts = this.receipts.filter((r) => r.id !== id);
+  }
+
+  async commitFreeformReceiptToCalendar(id: number): Promise<{ receipt: ReceiptNote | null; createdCount: number }> {
+    const receipt = await this.getReceipt(id);
+    if (!receipt || receipt.kind !== "freeform" || receipt.syncedToCalendarAt) {
+      return { receipt, createdCount: 0 };
+    }
+    const payloads = buildFreeformCalendarPayloads(receipt);
+    let createdCount = 0;
+    for (const p of payloads) {
+      const created = await this.createTask(p);
+      await this.updateTask(created.id, { isCompleted: true });
+      if (created.subtasks?.length) {
+        for (const st of created.subtasks) {
+          await this.toggleSubtask(st.id, receipt.noteDate, true);
+        }
+      }
+      createdCount += 1;
+    }
+    const updated = await this.updateReceipt(id, { syncedToCalendarAt: nowIso() });
+    return { receipt: updated, createdCount };
   }
 
   async getSetting<T>(key: string, fallback: T): Promise<T> {

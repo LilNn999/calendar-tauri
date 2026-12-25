@@ -1,21 +1,21 @@
 # 日历 · Calendar
 
-本地优先的桌面日历应用：集日历视图、公司与项目两级管理、任务/子任务、每日打卡、备注、数据分析、纯日历（农历/节气/节假日）与未完成任务 PDF 导出于一体，集成系统托盘、置顶悬浮窗与开机自启。基于 **Tauri v2 + React + Vite + Tailwind CSS v4 + Shadcn/ui**，全部数据存储在本机 SQLite，无任何云服务。
+本地优先的桌面日历应用：集日历视图、公司与项目两级管理、任务/子任务、每日打卡、备注、数据分析、纯日历（农历/节气/节假日）、桌面热敏小票便签系统与未完成任务 PDF 导出于一体，集成系统托盘、置顶悬浮窗与开机自启。基于 **Tauri v2 + React + Vite + Tailwind CSS v4 + Shadcn/ui**，全部数据存储在本机 SQLite，无任何云服务。
 
 ## 下载与安装
 
 | 平台 | 版本 / 适用场景 | 最新版本 | 文件大小 | 下载链接 |
 | --- | --- | --- | --- | --- |
-| **Windows x64（推荐）** | 标准安装版（NSIS `.exe`，支持覆盖升级） | **v0.13.2** | 2.22 MiB | [下载 Windows x64 安装包](https://github.com/LilNn999/calendar-tauri/releases/download/v0.13.2/calendar-tauri_0.13.2_x64-setup.exe) |
-| **Windows ARM64** | 适配 Surface / Snapdragon ARM 设备（NSIS `.exe`） | **v0.13.2** | 约 2.02 MiB | [下载 Windows ARM64 安装包](https://github.com/LilNn999/calendar-tauri/releases/download/v0.13.2/calendar-tauri_0.13.2_arm64-setup.exe) |
-| **macOS（Apple Silicon）** | M1–M4 芯片（`.dmg`） | **v0.13.2** | 约 5.49 MiB | [下载 macOS ARM64](https://github.com/LilNn999/calendar-tauri/releases/download/v0.13.2/calendar-tauri_0.13.2_aarch64.dmg) |
-| **Linux（Debian / Ubuntu）** | x64 安装包（`.deb`） | **v0.13.2** | 约 3.08 MiB | [下载 Linux .deb](https://github.com/LilNn999/calendar-tauri/releases/download/v0.13.2/calendar-tauri_0.13.2_amd64.deb) |
+| **Windows x64（推荐）** | 标准安装版（NSIS `.exe`，支持覆盖升级） | **v0.14.0** | 2.27 MiB | [下载 Windows x64 安装包](https://github.com/LilNn999/calendar-tauri/releases/download/v0.14.0/calendar-tauri_0.14.0_x64-setup.exe) |
+| **Windows ARM64** | 适配 Surface / Snapdragon ARM 设备（NSIS `.exe`） | **v0.14.0** | 约 2.08 MiB | [下载 Windows ARM64 安装包](https://github.com/LilNn999/calendar-tauri/releases/download/v0.14.0/calendar-tauri_0.14.0_arm64-setup.exe) |
+| **macOS（Apple Silicon）** | M1–M4 芯片（`.dmg`） | **v0.14.0** | 约 5.55 MiB | [下载 macOS ARM64](https://github.com/LilNn999/calendar-tauri/releases/download/v0.14.0/calendar-tauri_0.14.0_aarch64.dmg) |
+| **Linux（Debian / Ubuntu）** | x64 安装包（`.deb`） | **v0.14.0** | 约 3.15 MiB | [下载 Linux .deb](https://github.com/LilNn999/calendar-tauri/releases/download/v0.14.0/calendar-tauri_0.14.0_amd64.deb) |
 | **全部历史版本与校验码** | GitHub Releases | Latest | — | [前往 GitHub Releases](https://github.com/LilNn999/calendar-tauri/releases/latest) |
 
 > **各平台安装与升级说明**
 > - **Windows（`.exe`）**：支持直接覆盖升级并自动停止旧进程，**不会删除 `%APPDATA%\com.calendar.desktop\calendar.db` 中的正式数据**；从 v0.13.0 之前版本升级时，已有项目与任务将自动无损归入「默认公司」。首次运行若遇到 SmartScreen 提示，点击「更多信息 → 仍要运行」即可。
 > - **macOS（Apple Silicon）**：当前安装包未附带 Apple 付费开发者签名，拖入「应用程序」后首次打开若提示“已损坏”或“无法验证开发者”，在终端执行一次 `xattr -cr /Applications/日历.app` 后即可正常打开。
-> - **Linux（`.deb`）**：执行 `sudo apt install ./calendar-tauri_0.13.2_amd64.deb` 即可完成安装。
+> - **Linux（`.deb`）**：执行 `sudo apt install ./calendar-tauri_0.14.0_amd64.deb` 即可完成安装。
 > - **PDF 导出平台说明**：当前原生 PDF 导出基于 Windows WebView2 实现，macOS / Linux 端暂提示仅支持 Windows 版，其余日历、公司/项目层级、打卡、备注、统计与悬浮窗功能三端完整可用。
 > - **多平台自动构建**：仓库已配置 [.github/workflows/release.yml](.github/workflows/release.yml)，推送 `v*` 标签即可由 GitHub Actions 自动产出上述 4 个平台的标准安装包。
 
@@ -51,11 +51,12 @@
 - 🗓️ **多模式日历**：月视图、周视图与纯日历模式（农历、二十四节气、传统节日及 2025–2027 法定节假日「休/班」角标），支持年月面板快速跨年跳转。
 - 📈 **月度天数统计**：悬停或点击月历标题旁的统计图标，查看当月工作日、休息日、法定节假日天数与假期、调休补班安排；未收录年度自动标注为按周末估算。
 - ✅ **任务与子任务**：高/中/低优先级、普通与循环任务（每日/工作日/周末/每周/每月，支持按单日/此前/此后范围编辑与删除）、子任务拖拽排序与母子完成状态全端联动、30 天回收箱。
+- 🧾 **桌面热敏小票便签系统**：`Alt+R` 呼出迷你热敏打印机（可设桌面常驻），支持自由小票（完成后可一键写入日历）与日历联动小票（实时双向同步任务、子任务与每日打卡）；提供 3 套票面质感、三手势切纸、4 种物理归档动画、单张桌面置顶、小票叠、小票箱检索及 2× 高清 PNG 长图导出。
 - 📄 **未完成任务导出（PDF）**：任务总览一键预览并导出 A4 PDF 清单，支持按全部/公司/项目筛选及可选包含循环任务，纯只读快照不影响现有任务状态。
-- 🔥 **每日打卡与备注**：支持布尔、数值、文本、时间四种打卡类型与灵活生效周期；按日期关联每日备注卡片。
+- 🔥 **每日打卡与备注**：支持开关、数值、文字、时间四种打卡类型与灵活生效周期；按日期关联每日备注卡片。
 - 📊 **数据统计**：按周/月/季/年维度统计完成率、每日完成趋势、连续天数、循环任务达成度与数值打卡曲线（自绘 SVG）。
 - 🎨 **六套皮肤 × 深浅双主题**：内置极简留白、新拟态、温暖原木、新年中国红、报纸印刷、蒸汽波六套皮肤，均支持浅色/深色/跟随系统并跨窗口实时同步。
-- 🪟 **系统集成**：系统托盘菜单、`Alt+Q` 置顶透明悬浮窗、`Ctrl+Shift+M` 显隐主窗、开机自启、单实例与窗口位置记忆。
+- 🪟 **系统集成**：系统托盘菜单、`Alt+Q` 置顶透明悬浮窗、`Alt+R` 迷你热敏打印机、`Ctrl+Shift+M` 显隐主窗、开机自启、单实例与窗口位置记忆。
 
 ## 技术栈
 
@@ -67,7 +68,7 @@
 | 组件 | Shadcn/ui（Radix UI + CVA） |
 | 状态 | Zustand |
 | 存储 | SQLite（`tauri-plugin-sql`，正式 `calendar.db` / 测试 `test-calendar.db`，位于应用数据目录） |
-| 打包 | NSIS 安装包（当前约 2.22 MiB，目标 5~10 MB） |
+| 打包 | NSIS 安装包（当前约 2.27 MiB，目标 5~10 MB） |
 
 ## 环境要求
 

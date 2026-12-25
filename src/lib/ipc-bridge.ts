@@ -7,6 +7,11 @@ import { VERSION_NOTES } from "@/data/whatsNew";
 import { IPC, type IpcChannel } from "@shared/ipc-channels";
 import type { ProjectPatch, WidgetPrefs, WorkspaceScope } from "@shared/types";
 import type { TaskExportOptions, TaskPdfRequest, TaskPdfResult } from "@/lib/task-export-model";
+import {
+  normalizeReceiptPrefs, RECEIPT_PREFS_KEY,
+  type CreateReceiptPayload, type ReceiptPngSaveResult, type ReceiptPrefs,
+  type ReceiptPrinterPresetPayload, type UpdateReceiptPayload,
+} from "@/lib/receipts";
 import { invoke as invokeCore } from "@tauri-apps/api/core";
 
 // ==================== 本地事件总线 ====================
@@ -73,31 +78,30 @@ async function getMainWindow() {
 }
 
 // ==================== 数据变更通知 ====================
-function notifyDataChanged(): void {
+function broadcastOtherWindows(channel: IpcChannel, payload?: unknown): void {
   if (isTauri) {
     import("@tauri-apps/api/event")
-      .then(async ({ emitTo }) => {
+      .then(async ({ emit }) => {
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
-        const selfLabel = getCurrentWindow().label;
-        // 与源项目一致：只通知“另一个”窗口，避免当前窗口因自身操作重复加载导致侧栏闪回
-        const target = selfLabel === "floating" ? "main" : "floating";
-        await emitTo(target, IPC.PUSH_WIDGET_DATA_REFRESH);
+        const source = getCurrentWindow().label;
+        await emit(channel, { __source: source, data: payload });
       })
       .catch(() => {});
   } else {
-    emitLocal(IPC.PUSH_WIDGET_DATA_REFRESH);
+    emitLocal(channel, payload);
   }
 }
 
+function notifyDataChanged(): void {
+  broadcastOtherWindows(IPC.PUSH_WIDGET_DATA_REFRESH);
+}
+
 function notifyProjectsChanged(): void {
-  if (!isTauri) return;
-  import('@tauri-apps/api/event')
-    .then(async ({ emitTo }) => {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window');
-      const target = getCurrentWindow().label === 'floating' ? 'main' : 'floating';
-      await emitTo(target, IPC.PUSH_PROJECTS_CHANGED);
-    })
-    .catch((error) => console.error('同步公司与项目失败:', error));
+  broadcastOtherWindows(IPC.PUSH_PROJECTS_CHANGED);
+}
+
+function notifyReceiptsChanged(): void {
+  broadcastOtherWindows(IPC.PUSH_RECEIPTS_CHANGED);
 }
 
 // 完成任务后检测成就解锁并推送
@@ -293,6 +297,46 @@ async function invoke(channel: IpcChannel, ...args: unknown[]): Promise<unknown>
     case IPC.ACHIEVEMENTS_LIST:
       return db.listAchievements();
 
+    // ---------- 桌面热敏小票 ----------
+    case IPC.RECEIPTS_LIST:
+      return db.listReceipts();
+    case IPC.RECEIPTS_GET:
+      return db.getReceipt(args[0] as number);
+    case IPC.RECEIPTS_CREATE: {
+      const created = await db.createReceipt(args[0] as CreateReceiptPayload);
+      notifyReceiptsChanged();
+      return created;
+    }
+    case IPC.RECEIPTS_UPDATE: {
+      const updated = await db.updateReceipt(args[0] as number, args[1] as UpdateReceiptPayload);
+      notifyReceiptsChanged();
+      return updated;
+    }
+    case IPC.RECEIPTS_DELETE:
+      await db.deleteReceipt(args[0] as number);
+      notifyReceiptsChanged();
+      return;
+    case IPC.RECEIPTS_COMMIT_FREEFORM_TO_CALENDAR: {
+      const res = await db.commitFreeformReceiptToCalendar(args[0] as number);
+      if (res.createdCount > 0) {
+        await maybeUnlock();
+        notifyDataChanged();
+      }
+      notifyReceiptsChanged();
+      return res;
+    }
+    case IPC.RECEIPTS_GET_PREFS: {
+      const raw = await db.getSetting<Partial<ReceiptPrefs> | null>(RECEIPT_PREFS_KEY, null);
+      return normalizeReceiptPrefs(raw);
+    }
+    case IPC.RECEIPTS_SAVE_PREFS: {
+      const prev = normalizeReceiptPrefs(await db.getSetting<Partial<ReceiptPrefs> | null>(RECEIPT_PREFS_KEY, null));
+      const next = normalizeReceiptPrefs({ ...prev, ...(args[0] as Partial<ReceiptPrefs>) });
+      await db.setSetting(RECEIPT_PREFS_KEY, next);
+      notifyReceiptsChanged();
+      return next;
+    }
+
     // ---------- 系统 ----------
     case IPC.SYSTEM_GET_WIDGET_PREFS:
       return getWidgetPrefs();
@@ -354,11 +398,13 @@ async function invoke(channel: IpcChannel, ...args: unknown[]): Promise<unknown>
       return db.getSetting<string>(THEME_KEY, "system");
     case IPC.SYSTEM_SET_THEME:
       await db.setSetting(THEME_KEY, String(args[0]));
+      broadcastOtherWindows(IPC.PUSH_THEME_CHANGED, String(args[0]));
       return;
     case IPC.SYSTEM_GET_SKIN:
       return db.getSetting<string>(SKIN_KEY, "default");
     case IPC.SYSTEM_SET_SKIN:
       await db.setSetting(SKIN_KEY, String(args[0]));
+      broadcastOtherWindows(IPC.PUSH_SKIN_CHANGED, String(args[0]));
       return;
     case IPC.SYSTEM_SHOW_WIDGET: {
       const win = await getFloatingWindow();
@@ -425,6 +471,63 @@ async function invoke(channel: IpcChannel, ...args: unknown[]): Promise<unknown>
       const request = (args[0] ?? {}) as TaskPdfRequest;
       return await invokeCore<TaskPdfResult>("export_task_pdf", { request });
     }
+    case IPC.SYSTEM_RECEIPT_TOGGLE_PRINTER:
+      if (isTauri) await invokeCore("receipt_toggle_printer");
+      return;
+    case IPC.SYSTEM_RECEIPT_SHOW_PRINTER: {
+      const preset = args[0] as ReceiptPrinterPresetPayload | undefined;
+      if (isTauri) {
+        await invokeCore("receipt_show_printer", { presetJson: preset ? JSON.stringify(preset) : null });
+      } else {
+        emitLocal(IPC.PUSH_RECEIPT_PRINTER_PRESET, preset ?? null);
+      }
+      return;
+    }
+    case IPC.SYSTEM_RECEIPT_TAKE_PRINTER_PRESET:
+      if (!isTauri) return null;
+      return await invokeCore<string | null>("receipt_take_printer_preset");
+    case IPC.SYSTEM_RECEIPT_HIDE_PRINTER:
+      if (isTauri) await invokeCore("receipt_hide_printer");
+      return;
+    case IPC.SYSTEM_RECEIPT_SET_PRINTER_PINNED:
+      if (isTauri) await invokeCore("receipt_set_printer_pinned", { pinned: Boolean(args[0]) });
+      return;
+    case IPC.SYSTEM_RECEIPT_OPEN_CARD: {
+      const a = args[0] as { id: number; width: number; height: number; posX: number | null; posY: number | null; alwaysOnTop: boolean };
+      if (isTauri) {
+        await invokeCore("receipt_open_card", {
+          id: a.id, width: a.width, height: a.height,
+          posX: a.posX, posY: a.posY, alwaysOnTop: a.alwaysOnTop,
+        });
+      }
+      return;
+    }
+    case IPC.SYSTEM_RECEIPT_CLOSE_CARD:
+      if (isTauri) await invokeCore("receipt_close_card", { id: args[0] as number });
+      return;
+    case IPC.SYSTEM_RECEIPT_SET_CARD_TOP:
+      if (isTauri) await invokeCore("receipt_set_card_top", { id: args[0] as number, alwaysOnTop: Boolean(args[1]) });
+      return;
+    case IPC.SYSTEM_RECEIPT_SYNC_STACK:
+      if (isTauri) await invokeCore("receipt_sync_stack_window", { visible: Boolean(args[0]) });
+      return;
+    case IPC.SYSTEM_RECEIPT_TOGGLE_ALL_DESKTOP:
+      if (isTauri) await invokeCore("receipt_toggle_all_desktop");
+      return;
+    case IPC.SYSTEM_RECEIPT_SAVE_PNG: {
+      const req = args[0] as { base64Png: string; defaultFileName: string };
+      if (!isTauri) {
+        const a = document.createElement("a");
+        a.href = req.base64Png;
+        a.download = req.defaultFileName;
+        a.click();
+        return { status: "saved", path: req.defaultFileName } as ReceiptPngSaveResult;
+      }
+      return await invokeCore<ReceiptPngSaveResult>("save_receipt_png", {
+        base64Png: req.base64Png,
+        defaultFileName: req.defaultFileName,
+      });
+    }
 
     // ---------- 推送（主进程→渲染器，这里做本地/跨窗口转发） ----------
     case IPC.PUSH_WIDGET_DATA_REFRESH:
@@ -436,6 +539,8 @@ async function invoke(channel: IpcChannel, ...args: unknown[]): Promise<unknown>
     case IPC.PUSH_THEME_CHANGED:
     case IPC.PUSH_SKIN_CHANGED:
     case IPC.PUSH_PROJECTS_CHANGED:
+    case IPC.PUSH_RECEIPTS_CHANGED:
+    case IPC.PUSH_RECEIPT_PRINTER_PRESET:
       return;
 
     default: {
@@ -472,14 +577,24 @@ export async function initBridge(): Promise<void> {
     const channels: IpcChannel[] = [
       IPC.PUSH_WIDGET_DATA_REFRESH,
       IPC.PUSH_PROJECTS_CHANGED,
+      IPC.PUSH_RECEIPTS_CHANGED,
+      IPC.PUSH_RECEIPT_PRINTER_PRESET,
       IPC.PUSH_ACHIEVEMENT_UNLOCKED,
       IPC.PUSH_TASKS_FAILED,
       IPC.PUSH_THEME_CHANGED,
       IPC.PUSH_SKIN_CHANGED,
     ];
-    // 注册完成后再读工作区快照，避免另一窗口在初始化期间发来的通知丢失。
+    // 监听全局广播与定向推送，忽略本窗口自身发出的事件以防闪回。
     await Promise.all(channels.map((channel) =>
-      listen(channel, (event) => emitLocal(channel, event.payload), { target: selfLabel }).catch(() => {})));
+      listen(channel, (event) => {
+        const raw = event.payload as { __source?: string; data?: unknown } | unknown;
+        if (raw && typeof raw === "object" && "__source" in raw) {
+          if ((raw as { __source?: string }).__source === selfLabel) return;
+          emitLocal(channel, (raw as { data?: unknown }).data);
+          return;
+        }
+        emitLocal(channel, raw);
+      }).catch(() => {})));
     // 监听窗口全屏状态变化（系统级触发）
     try {
       const { getCurrentWindow } = await import("@tauri-apps/api/window");

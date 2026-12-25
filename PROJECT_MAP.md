@@ -9,6 +9,7 @@
 | 应用入口 | `src/main.tsx` | 初始化桥接与数据层，挂载主窗/悬浮窗 |
 | 根组件 | `src/App.tsx` | 源布局 1:1：顶部 TabBar（日历 / 数据分析）+ 全屏横幅 |
 | 悬浮窗 | `src/FloatingApp.tsx` | 挂载 `WidgetShell`（透明置顶小窗） |
+| 桌面热敏小票 | `src/receipt/`、`src/lib/receipts.ts`、`receipt-db.ts`、`receipt-migration.ts`、`receipt-audio.ts`、`receipt-png-export.ts`、`src/store/useReceiptStore.ts`、`src/styles/receipt.css` | 双轨桌面小票系统（自由小票 + 日历联动小票）、三套质感版式、60fps 弹簧吐纸/切纸、4 种归档特效与 Web Audio 合成音效、宽幅小票箱与 2× PNG 长图导出 |
 | 页面 | `src/pages/` | `CalendarPage.tsx`（主日历）/ `AnalyticsPage.tsx`（统计） |
 | 共享类型 | `src/shared/` | `types.ts` / `constants.ts` / `ipc-channels.ts`，公司、项目和工作区范围的实体类型来自 `src/lib/types.ts` |
 | API 层 | `src/api/index.ts` | 类型化 IPC 封装（走 `window.electronAPI`） |
@@ -42,6 +43,7 @@
 | Rust 装配 | `src-tauri/src/lib.rs` | 插件注册（sql/autostart/single-instance/global-shortcut/window-state）、窗口/托盘初始化 |
 | 托盘 | `src-tauri/src/tray.rs` | 系统托盘菜单（显示主窗 / 切换悬浮窗 / 退出） |
 | 悬浮窗 | `src-tauri/src/floating.rs` | 置顶小窗创建/切换 |
+| 小票多窗调度 | `src-tauri/src/receipt_windows.rs` | `receipt-printer` / `receipt-<id>` / `receipt-stack` 透明窗管理、托盘切换、全局 `Alt+R` 与原生 PNG 保存命令 |
 | Rust 命令 | `src-tauri/src/commands.rs` | 版本 / 自启 / 悬浮窗切换 / 退出 |
 | SQLite v4 事务 | `src-tauri/src/project_migration.rs` | 复用 SQL 插件连接池，在同一 SQLite 连接上检查版本、重建项目表并提交迁移 |
 | 导出 PDF | `src-tauri/src/task_export.rs` + `src-tauri/src/task_export/windows.rs` | `export_task_pdf` 命令：系统保存对话框（Rust 内调用，无需前端 dialog/fs 权限）、单作业守卫、专属隐藏打印窗与 Windows WebView2 `PrintToPdf`、60 秒超时、成功后校验 `%PDF-` 并在同目录替换目标文件、临时文件清理；打印窗标签不进入窗口状态记忆 |

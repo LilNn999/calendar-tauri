@@ -96,20 +96,6 @@ export function ThemeProvider({
     } catch {
       /* ignore */
     }
-    if (isTauri) {
-      systemApi.setTheme(theme).catch(() => {})
-      systemApi.setSkin(skin).catch(() => {})
-      // 通知另一个窗口同步主题与皮肤（悬浮窗与主窗口保持实时一致）
-      import('@tauri-apps/api/event')
-        .then(async ({ emitTo }) => {
-          const { getCurrentWindow } = await import('@tauri-apps/api/window')
-          const selfLabel = getCurrentWindow().label
-          const target = selfLabel === 'floating' ? 'main' : 'floating'
-          await emitTo(target, IPC.PUSH_THEME_CHANGED, theme)
-          await emitTo(target, IPC.PUSH_SKIN_CHANGED, skin)
-        })
-        .catch(() => {})
-    }
   }, [theme, skin])
 
   useEffect(() => {
@@ -140,10 +126,18 @@ export function ThemeProvider({
 
   const value: ThemeContextValue = {
     theme,
-    setTheme: (t) => setThemeState(t as Theme),
+    setTheme: (t) => {
+      const next = t as Theme
+      setThemeState(next)
+      if (isTauri) systemApi.setTheme(next).catch(() => {})
+    },
     resolvedTheme: resolve(theme),
     skin,
-    setSkin: (s) => setSkinState(normalizeSkin(s)),
+    setSkin: (s) => {
+      const next = normalizeSkin(s)
+      setSkinState(next)
+      if (isTauri) systemApi.setSkin(next).catch(() => {})
+    },
   }
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }

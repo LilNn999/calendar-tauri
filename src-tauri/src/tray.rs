@@ -12,10 +12,34 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let show_main = MenuItem::with_id(app, "show_main", "显示主窗口", true, None::<&str>)?;
     let open_floating =
         MenuItem::with_id(app, "open_floating", "显示/隐藏悬浮窗", true, None::<&str>)?;
+    let open_printer = MenuItem::with_id(
+        app,
+        "open_printer",
+        "打开/隐藏小票打印机",
+        true,
+        None::<&str>,
+    )?;
+    let toggle_receipts = MenuItem::with_id(
+        app,
+        "toggle_receipts",
+        "显示/隐藏桌面小票",
+        true,
+        None::<&str>,
+    )?;
     let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
 
-    let menu = Menu::with_items(app, &[&show_main, &open_floating, &sep, &quit])?;
+    let menu = Menu::with_items(
+        app,
+        &[
+            &show_main,
+            &open_floating,
+            &open_printer,
+            &toggle_receipts,
+            &sep,
+            &quit,
+        ],
+    )?;
 
     // 托盘图标：使用独立的 tray-icon.png（编译期内嵌，随应用打包）
     let icon = decode_png_icon(include_bytes!("../icons/tray-icon.png"))
@@ -30,6 +54,12 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             "show_main" => show_main_window(app),
             "open_floating" => {
                 let _ = crate::floating::toggle(app);
+            }
+            "open_printer" => {
+                crate::receipt_windows::toggle_printer_async(app.clone());
+            }
+            "toggle_receipts" => {
+                let _ = crate::receipt_windows::toggle_all_desktop(app);
             }
 
             "quit" => {

@@ -2,6 +2,7 @@ mod commands;
 mod diag;
 mod floating;
 mod project_migration;
+mod receipt_windows;
 mod task_export;
 mod tray;
 
@@ -50,8 +51,11 @@ pub fn run() {
                         | StateFlags::DECORATIONS
                         | StateFlags::FULLSCREEN,
                 )
-                // 导出 PDF 的隐藏打印窗不参与状态记忆，避免污染主窗/悬浮窗记录
-                .with_filter(|label| !task_export::is_print_window_label(label))
+                // 导出 PDF 的隐藏打印窗与小票系统窗口不参与状态记忆，避免污染主窗/悬浮窗记录
+                .with_filter(|label| {
+                    !task_export::is_print_window_label(label)
+                        && !receipt_windows::is_receipt_window_label(label)
+                })
                 .build(),
         );
     }
@@ -68,23 +72,34 @@ pub fn run() {
             commands::is_test_mode,
             project_migration::migrate_companies,
             task_export::export_task_pdf,
+            receipt_windows::receipt_toggle_printer,
+            receipt_windows::receipt_show_printer,
+            receipt_windows::receipt_take_printer_preset,
+            receipt_windows::receipt_hide_printer,
+            receipt_windows::receipt_set_printer_pinned,
+            receipt_windows::receipt_open_card,
+            receipt_windows::receipt_close_card,
+            receipt_windows::receipt_set_card_top,
+            receipt_windows::receipt_sync_stack_window,
+            receipt_windows::receipt_toggle_all_desktop,
+            receipt_windows::save_receipt_png,
         ])
         .setup(move |app| {
             task_export::init_state(app.handle())?;
+            receipt_windows::init(app.handle())?;
             tray::create_tray(app.handle())?;
             // 启动时显式显示主窗口，避免 window-state 将“上次隐藏到托盘”状态恢复后无窗口可见
             tray::show_main_window(app.handle());
             floating::init(app.handle())?;
-            if !test_mode {
-                // 测试模式跳过全局快捷键注册，避免与已运行的正式版冲突
-                commands::register_shortcuts(app.handle())?;
-            }
+            // 逐键容错注册全局快捷键：正式版与测试版均可用，冲突时仅记录日志不阻断启动
+            commands::register_shortcuts(app.handle())?;
             Ok(())
         })
         .on_window_event(|window, event| {
-            // 主窗口关闭时隐藏到托盘而非退出
+            // 主窗口与预创建的小票打印机关闭时隐藏而非销毁，保持瞬开且避免重建开销
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main"
+                let label = window.label();
+                if (label == "main" || label == receipt_windows::PRINTER_LABEL)
                     && !window.app_handle().try_state::<tray::Quitting>().is_some()
                 {
                     api.prevent_close();

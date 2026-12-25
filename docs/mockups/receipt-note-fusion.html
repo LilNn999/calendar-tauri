@@ -1,0 +1,2611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Receipt Note × 日历 · 高保真融合交互原型</title>
+<style>
+  /* ================= 6 套日历皮肤令牌（与 globals.css 保持一致） ================= */
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface-sub: #f8fafc;
+    --surface-inset: #eef1f5;
+    --border: #e5e9f0;
+    --fg: #14161a;
+    --fg-muted: #64748b;
+    --primary: #14161a;
+    --primary-fg: #ffffff;
+    --accent-soft: #eef2ff;
+    --success: #16a34a;
+    --danger: #dc2626;
+    --warning: #d97706;
+    --stage-bg: #ebeef4;
+    --stage-dot: rgba(15, 23, 42, 0.11);
+    --shadow-card: 0 14px 30px -10px rgba(15, 23, 42, 0.22), 0 4px 10px -4px rgba(15, 23, 42, 0.10);
+    --font-ui: "Inter", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", "PingFang SC", monospace;
+    --font-hand: "LXGW WenKai", "KaiTi", "STKaiti", "Segoe Print", cursive, sans-serif;
+  }
+  body.dark {
+    --bg: #0b0c10;
+    --surface: #15161b;
+    --surface-sub: #1b1d24;
+    --surface-inset: #232630;
+    --border: #2a2d38;
+    --fg: #f1f5f9;
+    --fg-muted: #94a3b8;
+    --primary: #3b82f6;
+    --primary-fg: #ffffff;
+    --accent-soft: rgba(59, 130, 246, 0.16);
+    --stage-bg: #0f1117;
+    --stage-dot: rgba(255, 255, 255, 0.08);
+  }
+  body.skin-neu {
+    --bg: #e4eaf3; --surface: #edf2f9; --surface-sub: #e6ecf5; --surface-inset: #dbe3ef;
+    --border: #cfd9e8; --primary: #3b6fd8; --stage-bg: #dde5f1;
+  }
+  body.skin-neu.dark {
+    --bg: #181c24; --surface: #1f242f; --surface-sub: #252b38; --surface-inset: #161a22;
+    --border: #2e3646; --primary: #60a5fa; --stage-bg: #141820;
+  }
+  body.skin-warm-wood {
+    --bg: #f3eadc; --surface: #fbf6ec; --surface-sub: #f4ebdb; --surface-inset: #eadcc6;
+    --border: #dfd0b8; --fg: #342416; --fg-muted: #7b634b; --primary: #7c4d25; --stage-bg: #e9dcc7;
+    --stage-dot: rgba(92, 60, 32, 0.13);
+  }
+  body.skin-warm-wood.dark {
+    --bg: #1d1610; --surface: #271e16; --surface-sub: #30251c; --surface-inset: #19120d;
+    --border: #403125; --fg: #f5eadb; --fg-muted: #b79f87; --primary: #d99b56; --stage-bg: #17110c;
+  }
+  body.skin-cny {
+    --bg: #f7efe2; --surface: #fdf9f0; --surface-sub: #f6ecd8; --surface-inset: #eddcc2;
+    --border: #e5cca6; --fg: #3a1916; --fg-muted: #84544b; --primary: #b8292f; --stage-bg: #f0e2cc;
+    --stage-dot: rgba(184, 41, 47, 0.12);
+  }
+  body.skin-cny.dark {
+    --bg: #1b0e0e; --surface: #261314; --surface-sub: #311819; --surface-inset: #1a0c0c;
+    --border: #4c2325; --fg: #faeadd; --fg-muted: #c89f96; --primary: #e05252; --stage-bg: #160a0a;
+  }
+  body.skin-press {
+    --bg: #efece3; --surface: #f9f7f1; --surface-sub: #f1ede2; --surface-inset: #e5e0d3;
+    --border: #d5cfc0; --fg: #1b1a17; --fg-muted: #5c574b; --primary: #1b1a17; --stage-bg: #e6e1d5;
+    --stage-dot: rgba(27, 26, 23, 0.12);
+  }
+  body.skin-press.dark {
+    --bg: #161512; --surface: #201f1b; --surface-sub: #272520; --surface-inset: #131210;
+    --border: #38352d; --fg: #f0ece1; --fg-muted: #a69f8e; --primary: #e5534b; --stage-bg: #12110e;
+  }
+  body.skin-vapor {
+    --bg: #170a28; --surface: #221039; --surface-sub: #2b1548; --surface-inset: #140823;
+    --border: #472573; --fg: #fdf2ff; --fg-muted: #c59ee8; --primary: #ff5cc8; --primary-fg: #190624;
+    --stage-bg: #130722; --stage-dot: rgba(1, 205, 254, 0.16);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    font-family: var(--font-ui); background: var(--bg); color: var(--fg);
+    user-select: none; -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font-family: inherit; color: inherit; }
+
+  /* ================= 顶部模拟系统控制栏 ================= */
+  .app-shell { display: flex; flex-direction: column; height: 100vh; }
+  .topbar {
+    height: 54px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+    gap: 10px; z-index: 60;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; letter-spacing: .3px; }
+  .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--primary); }
+  .brand-badge {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: var(--surface-inset); color: var(--fg-muted);
+  }
+  .topbar-controls { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow-x: auto; }
+  .ctrl-group {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 6px; border-radius: 10px; background: var(--surface-sub); border: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .ctrl-label { color: var(--fg-muted); font-size: 11px; margin-right: 2px; white-space: nowrap; }
+  select.mini-select {
+    border: none; background: transparent; font-size: 12px; font-weight: 600; outline: none; cursor: pointer;
+    padding: 2px 4px; color: var(--fg);
+  }
+  select.mini-select option { background: var(--surface); color: var(--fg); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    height: 30px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--surface); font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: transform .12s ease, background .15s ease, border-color .15s ease; white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface-inset); }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary { background: var(--primary); color: var(--primary-fg); border-color: transparent; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.active-pill { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+  .btn.sm { height: 26px; padding: 0 8px; font-size: 11px; border-radius: 7px; }
+  .count-pill {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px;
+    padding: 0 5px; border-radius: 999px; background: var(--primary); color: var(--primary-fg);
+    font-size: 10px; font-weight: 700;
+  }
+
+  /* ================= 主体双区：左侧实时日历 + 右侧桌面画布 ================= */
+  .workspace { flex: 1; display: flex; min-height: 0; position: relative; }
+  .calendar-pane {
+    width: 340px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; min-height: 0; z-index: 20;
+  }
+  .cal-header {
+    padding: 14px 16px 10px; border-bottom: 1px solid var(--border); background: var(--surface-sub);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .cal-date-title { font-weight: 800; font-size: 15px; }
+  .cal-sub { font-size: 11px; color: var(--fg-muted); margin-top: 2px; }
+  .cal-body { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 14px; }
+  .section-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 700; color: var(--fg-muted); letter-spacing: .5px; text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .cal-task {
+    border: 1px solid var(--border); border-radius: 11px; padding: 8px 10px;
+    background: var(--surface-sub); margin-bottom: 6px; transition: border-color .15s;
+  }
+  .cal-task.done { opacity: .72; }
+  .cal-task-row { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+  .chk {
+    width: 16px; height: 16px; border-radius: 5px; border: 1.8px solid var(--fg-muted);
+    flex-shrink: 0; margin-top: 1px; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 900; transition: all .14s;
+  }
+  .chk.checked { background: var(--success); border-color: var(--success); color: #fff; }
+  .cal-task-title { font-size: 13px; font-weight: 600; line-height: 1.35; flex: 1; word-break: break-word; }
+  .cal-task.done .cal-task-title { text-decoration: line-through; color: var(--fg-muted); }
+  .tag-chip {
+    font-size: 10px; padding: 1px 6px; border-radius: 999px; background: var(--surface-inset);
+    color: var(--fg-muted); font-weight: 600; white-space: nowrap;
+  }
+  .tag-chip.high { background: rgba(220, 38, 38, .13); color: #dc2626; }
+  .tag-chip.from-receipt { background: rgba(22, 163, 74, .14); color: #15803d; }
+  .cal-subtasks { margin: 6px 0 0 24px; display: flex; flex-direction: column; gap: 4px; }
+  .cal-sub-row { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+  .cal-sub-row .chk { width: 13px; height: 13px; border-radius: 3px; font-size: 9px; margin-top: 0; }
+  .cal-sub-row.done span { text-decoration: line-through; color: var(--fg-muted); }
+  .quick-add-box { display: flex; gap: 6px; margin-top: 6px; }
+  .text-input {
+    flex: 1; height: 30px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); padding: 0 9px; font-size: 12px; outline: none;
+  }
+  .text-input:focus { border-color: var(--primary); }
+  .checkin-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .checkin-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface-sub); font-size: 12px; cursor: pointer;
+  }
+  .checkin-pill.done { background: rgba(22, 163, 74, .14); border-color: rgba(22, 163, 74, .45); color: var(--success); font-weight: 600; }
+  .daily-note-area {
+    width: 100%; min-height: 62px; resize: vertical; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface-sub); padding: 8px 10px; font-size: 12px; line-height: 1.45; outline: none;
+  }
+  .daily-note-area:focus { border-color: var(--primary); }
+
+  /* ================= 右侧模拟桌面画布 ================= */
+  .desktop-stage {
+    flex: 1; position: relative; overflow: hidden;
+    background-color: var(--stage-bg);
+    background-image: radial-gradient(var(--stage-dot) 1.25px, transparent 1.25px);
+    background-size: 20px 20px;
+  }
+  .stage-hint {
+    position: absolute; top: 12px; left: 16px; z-index: 5; pointer-events: none;
+    font-size: 11px; color: var(--fg-muted); background: var(--surface);
+    border: 1px solid var(--border); padding: 5px 10px; border-radius: 999px; opacity: .9;
+  }
+
+  /* ================= 复古热敏小票打印机浮窗 ================= */
+  .printer-win {
+    position: absolute; top: 48px; left: 20px; width: 332px; z-index: 45;
+    border-radius: 22px; overflow: visible;
+    box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.35), 0 6px 16px rgba(0,0,0,0.12);
+    transition: opacity .2s ease, transform .2s ease;
+  }
+  .printer-win.hidden-win { opacity: 0; pointer-events: none; transform: translateY(-10px) scale(.97); }
+  .printer-body {
+    border-radius: 22px; padding: 14px 14px 10px; position: relative;
+    background: var(--printer-housing, #e9ecf2); color: var(--printer-ink, #1e2430);
+    border: 1px solid rgba(255,255,255,0.34);
+    box-shadow: inset 0 2px 3px rgba(255,255,255,0.5), inset 0 -5px 10px rgba(0,0,0,0.16);
+  }
+  .printer-head {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
+    cursor: grab;
+  }
+  .printer-head:active { cursor: grabbing; }
+  .printer-brand { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 12px; letter-spacing: .7px; }
+  .led { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; transition: background .2s, box-shadow .2s; }
+  .led.busy { background: #f59e0b; box-shadow: 0 0 11px #f59e0b; animation: pulseLed .22s infinite alternate; }
+  .led.ready-cut { background: #38bdf8; box-shadow: 0 0 10px #38bdf8; animation: pulseLed .75s infinite alternate; }
+  @keyframes pulseLed { from { opacity: .45; } to { opacity: 1; } }
+  .printer-head-actions { display: flex; gap: 5px; }
+  .icon-chip {
+    width: 24px; height: 24px; border-radius: 7px; border: none; cursor: pointer;
+    background: rgba(0,0,0,0.10); color: inherit; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px;
+  }
+  .icon-chip:hover { background: rgba(0,0,0,0.18); }
+  .printer-tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px;
+    border-radius: 11px; background: rgba(0,0,0,0.12); margin-bottom: 9px;
+  }
+  .printer-tab {
+    border: none; border-radius: 8px; padding: 5px 6px; font-size: 12px; font-weight: 700;
+    cursor: pointer; background: transparent; color: inherit; opacity: .75;
+  }
+  .printer-tab.active { background: rgba(255,255,255,0.92); color: #14161a; opacity: 1; box-shadow: 0 2px 5px rgba(0,0,0,.1); }
+  .printer-form {
+    background: rgba(255,255,255,0.90); color: #181a20; border-radius: 13px; padding: 9px 10px;
+    display: flex; flex-direction: column; gap: 7px; max-height: 230px; overflow-y: auto;
+  }
+  .form-row { display: flex; gap: 6px; align-items: center; }
+  .form-field {
+    flex: 1; min-width: 0; height: 28px; border-radius: 7px; border: 1px solid #d5dbe5;
+    background: #fff; color: #181a20; padding: 0 8px; font-size: 12px; outline: none;
+  }
+  .form-textarea {
+    width: 100%; min-height: 74px; border-radius: 8px; border: 1px solid #d5dbe5;
+    background: #fff; color: #181a20; padding: 7px 8px; font-size: 12px; line-height: 1.45;
+    resize: vertical; outline: none; font-family: var(--font-mono);
+  }
+  .style-bar {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px;
+    padding: 7px 8px; border-radius: 11px; background: rgba(0,0,0,0.09); font-size: 11px;
+  }
+  .swatch-row { display: inline-flex; gap: 4px; align-items: center; }
+  .swatch {
+    width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,0.22);
+    cursor: pointer; transition: transform .12s;
+  }
+  .swatch.active { transform: scale(1.22); box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #14161a; }
+  .printer-footer { display: flex; gap: 6px; margin-top: 9px; }
+  .print-btn {
+    flex: 1; height: 34px; border: none; border-radius: 11px; cursor: pointer;
+    background: #14161a; color: #fff; font-weight: 800; font-size: 12.5px; letter-spacing: .5px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.22); transition: transform .12s, opacity .15s;
+  }
+  .print-btn:hover { filter: brightness(1.12); }
+  .print-btn:active { transform: scale(0.98); }
+  .print-btn:disabled { opacity: .6; cursor: wait; }
+
+  /* ================= 拟真出纸凹槽 + 拉丝金属锯齿切刀总成 ================= */
+  .paper-slot-wrap { position: relative; margin: 11px -4px -2px; }
+  .chute-bezel {
+    position: relative; border-radius: 9px 9px 7px 7px; padding: 4px 5px 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0.28), rgba(0,0,0,0.12));
+    box-shadow: inset 0 2px 4px rgba(0,0,0,.45), 0 1px 0 rgba(255,255,255,.35);
+    z-index: 6;
+  }
+  .paper-slot {
+    height: 11px; border-radius: 5px; position: relative; overflow: hidden;
+    background: linear-gradient(180deg, #06070a 0%, #151922 65%, #242a36 100%);
+    box-shadow: inset 0 3px 6px rgba(0,0,0,.95);
+  }
+  /* 热敏打印头隐约微光 */
+  .thermal-glow {
+    position: absolute; left: 12%; right: 12%; top: 1px; height: 4px; border-radius: 99px;
+    background: radial-gradient(ellipse at center, rgba(251, 146, 60, .85), transparent 72%);
+    opacity: 0; transition: opacity .15s; pointer-events: none;
+  }
+  .printer-body.printing .thermal-glow { opacity: 1; animation: thermalPulse .14s infinite alternate; }
+  @keyframes thermalPulse { from { opacity: .35; transform: scaleX(.85); } to { opacity: .95; transform: scaleX(1.04); } }
+
+  /* 待机时槽口微露的真实纸头 */
+  .standby-lip {
+    position: absolute; left: 50%; transform: translateX(-50%); bottom: -1px;
+    width: 244px; height: 5px; border-radius: 2px 2px 0 0;
+    background: var(--standby-paper, #ffffff); opacity: .92;
+    box-shadow: 0 -1px 3px rgba(0,0,0,.45); transition: transform .18s ease, opacity .18s ease;
+  }
+  .standby-lip.engaged { transform: translateX(-50%) translateY(3px); opacity: .45; }
+
+  /* 一体式拉丝金属锯齿切纸条 */
+  .cutter-assembly {
+    position: relative; margin-top: 3px; height: 24px; border-radius: 4px 4px 6px 6px;
+    background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 44%, #94a3b8 100%);
+    border: 1px solid rgba(15, 23, 42, .26);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.85), 0 3px 6px rgba(0,0,0,.22);
+    overflow: visible; cursor: default; opacity: .78;
+    transition: opacity .22s ease, box-shadow .22s ease;
+  }
+  .cutter-assembly.ready {
+    opacity: 1; cursor: ew-resize;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 4px 12px rgba(14, 165, 233, .28);
+  }
+  .cutter-shimmer {
+    position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none;
+  }
+  .cutter-shimmer::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: -45%; width: 42%;
+    background: linear-gradient(105deg, transparent, rgba(255,255,255,.78), transparent);
+    opacity: 0;
+  }
+  .cutter-assembly.ready .cutter-shimmer::after { opacity: 1; animation: bladeShimmer 1.9s ease-in-out infinite; }
+  @keyframes bladeShimmer { 0% { left: -45%; } 100% { left: 115%; } }
+
+  /* 金属锯齿下沿 */
+  .metal-teeth {
+    position: absolute; left: 6px; right: 6px; bottom: -5px; height: 5px; pointer-events: none;
+    background-image:
+      linear-gradient(135deg, #94a3b8 50%, transparent 50%),
+      linear-gradient(225deg, #64748b 50%, transparent 50%);
+    background-size: 7px 5px; background-repeat: repeat-x;
+    filter: drop-shadow(0 1px 1px rgba(0,0,0,.35));
+  }
+  .cutter-track {
+    position: absolute; left: 10px; right: 10px; top: 50%; height: 4px; margin-top: -2px;
+    border-radius: 99px; background: rgba(15, 23, 42, .22);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.45);
+  }
+  .cutter-fill {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0%; border-radius: 99px;
+    background: linear-gradient(90deg, rgba(15, 23, 42, .68), rgba(56, 189, 248, .72));
+    box-shadow: 0 0 6px rgba(56, 189, 248, .35); pointer-events: none;
+  }
+  .cutter-label {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 10.5px; font-weight: 700; color: #334155; letter-spacing: .3px;
+    text-shadow: 0 1px 0 rgba(255,255,255,.78); pointer-events: none; opacity: 0;
+    transition: opacity .26s ease;
+  }
+  .cutter-assembly.ready .cutter-label { opacity: .88; }
+  .cutter-knob {
+    position: absolute; left: 6px; top: 2px; width: 28px; height: 18px; border-radius: 5px;
+    background: linear-gradient(180deg, #475569 0%, #1e293b 55%, #0f172a 100%); color: #f8fafc;
+    border: 1px solid rgba(255,255,255,.32);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; pointer-events: none; z-index: 3;
+    box-shadow: 0 2px 6px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.42);
+    will-change: transform; transition: box-shadow .2s ease;
+  }
+  .cutter-assembly.ready .cutter-knob {
+    background: linear-gradient(180deg, #334155 0%, #1e293b 55%, #0f172a 100%);
+    box-shadow: 0 2px 8px rgba(14, 165, 233, .42), inset 0 1px 0 rgba(255,255,255,.55);
+  }
+  .cutter-assembly.ready .cutter-knob::after {
+    content: ""; position: absolute; right: -2px; top: 4px; bottom: 4px; width: 2px; border-radius: 1px;
+    background: linear-gradient(180deg, #e0f2fe, #38bdf8);
+  }
+
+  /* 出纸悬挂舞台：真实槽口阴影 + 纸张卷曲柔光 + 真实纤维裂口 */
+  .feed-stage {
+    position: absolute; left: 50%; transform: translateX(-50%); top: calc(100% - 2px);
+    width: 332px; padding: 0 6px 34px; overflow: hidden; pointer-events: none; z-index: 4;
+    display: flex; justify-content: center;
+  }
+  .feed-stage.ready-pull { overflow: visible; }
+  .feed-paper-shell {
+    position: relative; will-change: transform, filter; transform-origin: 96% 0%;
+    filter: drop-shadow(0 12px 16px rgba(15, 23, 42, 0.22));
+  }
+  .feed-paper-shell.can-pull { pointer-events: auto; cursor: grab; }
+  .feed-paper-shell.can-pull:active { cursor: grabbing; }
+  /* 槽口顶部投在纸面的真实暗影 */
+  .chute-paper-shadow {
+    position: absolute; left: 0; right: 0; top: 0; height: 22px; z-index: 8; pointer-events: none;
+    background: linear-gradient(180deg, rgba(8, 12, 20, 0.30) 0%, rgba(8, 12, 20, 0.06) 58%, transparent 100%);
+  }
+  /* 出纸时的柔韧热敏纸曲率高光 */
+  .paper-curl-sheen {
+    position: absolute; inset: 0; z-index: 7; pointer-events: none; opacity: 0;
+    background: linear-gradient(180deg,
+      rgba(0,0,0,0.06) 0%,
+      rgba(255,255,255,0.22) 22%,
+      rgba(255,255,255,0.0) 48%,
+      rgba(0,0,0,0.04) 100%);
+    will-change: opacity;
+  }
+  /* 真实纸张撕裂阴影缝与细纤维白边（替代生硬红虚线） */
+  .cut-seam-line {
+    position: absolute; left: 0; top: -1px; height: 6px; width: 0%; z-index: 9; pointer-events: none;
+    background: linear-gradient(180deg, rgba(15,23,42,.36) 0%, rgba(15,23,42,.12) 45%, rgba(255,255,255,.88) 78%, transparent 100%);
+    opacity: 0;
+  }
+
+  /* 撕下后零瞬移统一物理飞行层级 + 胶带轻按压贴合 */
+  .receipt-card.flying-in {
+    z-index: 55 !important;
+    will-change: transform, filter;
+    pointer-events: none;
+  }
+  .receipt-card.tape-pop .tape { animation: tapeStickPop .32s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+  @keyframes tapeStickPop {
+    0%   { opacity: 0; transform: translateX(-50%) rotate(-5deg) scale(1.24) translateY(-10px); }
+    65%  { opacity: 1; transform: translateX(-50%) rotate(-1.2deg) scale(.96) translateY(1px); }
+    100% { opacity: 1; transform: translateX(-50%) rotate(-1.8deg) scale(1) translateY(0); }
+  }
+
+  /* ================= 独立桌面小票卡（含锯齿边与胶带） ================= */
+  .receipt-card {
+    position: absolute; z-index: 15; user-select: none;
+    filter: drop-shadow(0 14px 20px rgba(15, 23, 42, 0.22));
+    transition: filter .18s ease;
+  }
+  .receipt-card.pinned { z-index: 35; }
+  .receipt-card.width-narrow { width: 236px; }
+  .receipt-card.width-standard { width: 276px; }
+  .receipt-card.width-wide { width: 318px; }
+  .receipt-card.font-mono .paper-sheet { font-family: var(--font-mono); }
+  .receipt-card.font-sans .paper-sheet { font-family: var(--font-ui); }
+  .receipt-card.font-hand .paper-sheet { font-family: var(--font-hand); }
+  .receipt-card.size-sm .paper-sheet { font-size: 11.5px; }
+  .receipt-card.size-md .paper-sheet { font-size: 12.5px; }
+  .receipt-card.size-lg .paper-sheet { font-size: 14px; }
+
+  .paper-sheet {
+    position: relative; padding: 14px 14px 12px;
+    background: var(--paper-bg, #ffffff); color: var(--paper-ink, #1c1d21);
+    background-image: radial-gradient(rgba(0,0,0,0.025) 0.7px, transparent 0.7px);
+    background-size: 6px 6px;
+  }
+  .paper-edge {
+    height: 7px; width: 100%; display: block;
+    background-size: 12px 7px; background-repeat: repeat-x;
+  }
+  .paper-edge.top {
+    background-image: linear-gradient(135deg, transparent 50%, var(--paper-bg, #ffffff) 50%),
+                      linear-gradient(225deg, transparent 50%, var(--paper-bg, #ffffff) 50%);
+  }
+  .paper-edge.bottom {
+    background-image: linear-gradient(45deg, transparent 50%, var(--paper-bg, #ffffff) 50%),
+                      linear-gradient(315deg, transparent 50%, var(--paper-bg, #ffffff) 50%);
+  }
+
+  /* ====== 样式 1：classic 经典极简（普通日常，清爽干净） ====== */
+  .receipt-card.style-classic .paper-sheet {
+    background-image: none;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.65);
+  }
+  .receipt-card.style-classic .receipt-title { letter-spacing: 0.1px; }
+
+  /* ====== 样式 2：retro-pos 复古收银热敏（质感纸卷明暗 + POS 账单尾注） ====== */
+  .receipt-card.style-retro-pos .paper-sheet {
+    padding: 13px 15px 13px;
+    background-image:
+      linear-gradient(90deg,
+        rgba(0,0,0,0.065) 0%,
+        rgba(255,255,255,0.16) 14%,
+        transparent 38%,
+        transparent 64%,
+        rgba(0,0,0,0.025) 86%,
+        rgba(0,0,0,0.08) 100%),
+      repeating-linear-gradient(0deg,
+        transparent 0px, transparent 2px,
+        rgba(0,0,0,0.018) 2px, rgba(0,0,0,0.018) 3px);
+    text-shadow: 0 0 0.4px currentColor;
+  }
+  .receipt-card.style-retro-pos .pos-banner {
+    text-align: center; padding: 5px 0 6px; margin-bottom: 6px;
+    border-top: 2px double var(--paper-rule, rgba(0,0,0,0.28));
+    border-bottom: 2px double var(--paper-rule, rgba(0,0,0,0.28));
+  }
+  .receipt-card.style-retro-pos .pos-store {
+    font-size: 10px; font-weight: 800; letter-spacing: 1.8px; opacity: .72; text-transform: uppercase;
+  }
+  .receipt-card.style-retro-pos .receipt-title {
+    text-align: center; margin: 3px 0 0; font-size: 1.1em; letter-spacing: .6px;
+  }
+  .receipt-card.style-retro-pos .r-item {
+    padding: 2px 0; border-bottom: 1px dotted var(--paper-rule, rgba(0,0,0,0.18));
+  }
+  .receipt-card.style-retro-pos .pos-summary {
+    margin-top: 8px; padding-top: 6px;
+    border-top: 2px double var(--paper-rule, rgba(0,0,0,0.28));
+    font-size: 10.5px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .receipt-card.style-retro-pos .pos-sum-row {
+    display: flex; justify-content: space-between; font-weight: 700;
+  }
+  .receipt-card.style-retro-pos .pos-thanks {
+    text-align: center; font-size: 9.5px; letter-spacing: 1.4px; opacity: .62;
+    margin-top: 5px; padding-top: 4px; border-top: 1px dashed var(--paper-rule, rgba(0,0,0,0.2));
+  }
+
+  /* ====== 样式 3：craft-letterpress 棉纸活版（高质感手工纤维 + 双线花饰内框） ====== */
+  .receipt-card.style-craft-letterpress {
+    filter: drop-shadow(0 16px 24px rgba(15, 23, 42, 0.28));
+  }
+  .receipt-card.style-craft-letterpress .paper-edge {
+    height: 5px; background-size: 8px 5px;
+  }
+  .receipt-card.style-craft-letterpress .paper-sheet {
+    padding: 15px 15px 14px;
+    background-image:
+      radial-gradient(rgba(120,90,50,0.055) 1px, transparent 1px),
+      radial-gradient(rgba(0,0,0,0.035) 0.7px, transparent 0.7px),
+      repeating-linear-gradient(180deg, transparent 0px, transparent 23px, rgba(0,0,0,0.035) 23px, rgba(0,0,0,0.035) 24px);
+    background-size: 11px 11px, 7px 7px, 100% 24px;
+    background-position: 0 0, 3px 4px, 0 10px;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.07), inset 0 0 22px rgba(130, 95, 50, 0.08);
+  }
+  .craft-frame {
+    position: relative; padding: 10px 10px 9px;
+    border: 1px solid var(--paper-rule, rgba(0,0,0,0.24));
+    outline: 1px solid var(--paper-rule, rgba(0,0,0,0.12));
+    outline-offset: -4px;
+  }
+  .craft-corner {
+    position: absolute; font-size: 10px; line-height: 1; opacity: .55; pointer-events: none;
+  }
+  .craft-corner.tl { top: 2px; left: 4px; }
+  .craft-corner.tr { top: 2px; right: 4px; }
+  .craft-corner.bl { bottom: 2px; left: 4px; }
+  .craft-corner.br { bottom: 2px; right: 4px; }
+  .receipt-card.style-craft-letterpress .receipt-title {
+    font-size: 1.12em; letter-spacing: .5px; padding-bottom: 6px; margin-bottom: 8px;
+    border-bottom: 1px solid var(--paper-rule, rgba(0,0,0,0.22));
+    text-shadow: 0 1px 0 rgba(255,255,255,0.45);
+  }
+  .craft-seal {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--paper-rule, rgba(0,0,0,0.18));
+    font-size: 9.5px; letter-spacing: 1px; opacity: .7;
+  }
+  .craft-seal-pill {
+    padding: 1px 6px; border: 1px solid currentColor; border-radius: 999px; font-weight: 700;
+  }
+
+  /* 顶部胶带 / 贴纸 */
+  .tape {
+    position: absolute; top: -11px; left: 50%; transform: translateX(-50%) rotate(-1.8deg);
+    z-index: 4; pointer-events: none;
+  }
+  .tape-washi-cream {
+    width: 82px; height: 20px; background: rgba(244, 224, 182, 0.82);
+    border-left: 2px dashed rgba(180, 145, 90, 0.35); border-right: 2px dashed rgba(180, 145, 90, 0.35);
+    box-shadow: 0 2px 4px rgba(0,0,0,.08);
+  }
+  .tape-washi-grid {
+    width: 86px; height: 20px; background-color: rgba(147, 197, 253, 0.75);
+    background-image: linear-gradient(90deg, rgba(255,255,255,.45) 1px, transparent 1px),
+                      linear-gradient(rgba(255,255,255,.45) 1px, transparent 1px);
+    background-size: 7px 7px;
+  }
+  .tape-washi-neon {
+    width: 88px; height: 19px; background: linear-gradient(90deg, rgba(255,113,206,.82), rgba(1,205,254,.82));
+  }
+  .tape-stamp-red {
+    width: 34px; height: 34px; border-radius: 50%; top: -16px;
+    background: #c82333; color: #fff; font-size: 13px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(200,35,51,.35);
+  }
+  .tape-star-gold {
+    width: 30px; height: 30px; top: -14px; font-size: 22px; line-height: 30px; text-align: center;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,.2));
+  }
+
+  .receipt-toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--paper-rule, rgba(0,0,0,0.22));
+    cursor: grab;
+  }
+  .receipt-toolbar:active { cursor: grabbing; }
+  .receipt-kind-badge {
+    font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 4px;
+    background: rgba(0,0,0,0.08); letter-spacing: .3px;
+  }
+  .receipt-kind-badge.linked { background: rgba(37, 99, 235, 0.14); color: #1d4ed8; }
+  .receipt-actions { display: flex; align-items: center; gap: 2px; opacity: .78; transition: opacity .15s; }
+  .receipt-card:hover .receipt-actions { opacity: 1; }
+  .r-btn {
+    border: none; background: transparent; cursor: pointer; padding: 2px 5px; border-radius: 5px;
+    font-size: 12px; color: inherit;
+  }
+  .r-btn:hover { background: rgba(0,0,0,0.1); }
+  .r-btn.active { background: rgba(234, 88, 12, 0.18); color: #c2410c; }
+  .sync-new-badge {
+    border: none; background: #2563eb; color: #fff; font-size: 10px; font-weight: 700;
+    padding: 2px 7px; border-radius: 999px; cursor: pointer; animation: pulseLed 1s infinite alternate;
+  }
+  .receipt-meta { font-size: 10.5px; opacity: .68; display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .receipt-title { font-weight: 800; font-size: 1.08em; margin-bottom: 7px; line-height: 1.3; word-break: break-word; }
+  .receipt-items { display: flex; flex-direction: column; gap: 5px; }
+  .r-item { display: flex; align-items: flex-start; gap: 7px; line-height: 1.38; }
+  .r-item-box {
+    width: 14px; height: 14px; border-radius: 3px; border: 1.6px solid currentColor;
+    flex-shrink: 0; margin-top: 2px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 900;
+  }
+  .r-item-box.done { background: #16a34a; border-color: #16a34a; color: #fff; }
+  .r-item-text { flex: 1; word-break: break-word; }
+  .r-item-text.done { text-decoration: line-through; opacity: .52; }
+  .r-sub-list { margin: 4px 0 2px 20px; display: flex; flex-direction: column; gap: 3px; font-size: .9em; opacity: .88; }
+  .r-divider { border-top: 1px dashed var(--paper-rule, rgba(0,0,0,0.22)); margin: 8px 0; }
+  .r-note-box { font-size: .88em; opacity: .78; white-space: pre-wrap; line-height: 1.4; }
+  .r-inline-add {
+    margin-top: 6px; display: flex; gap: 4px;
+  }
+  .r-inline-add input {
+    flex: 1; border: none; border-bottom: 1px dashed rgba(0,0,0,0.28); background: transparent;
+    font-size: 11.5px; padding: 2px 0; outline: none;
+  }
+  .r-complete-banner {
+    margin-top: 9px; padding: 8px; border-radius: 8px;
+    background: rgba(22, 163, 74, 0.13); border: 1px solid rgba(22, 163, 74, 0.35);
+    font-size: 11px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .r-complete-actions { display: flex; gap: 5px; }
+  .r-complete-actions button {
+    flex: 1; border: none; border-radius: 6px; padding: 5px 6px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .r-complete-actions .commit-btn { background: #15803d; color: #fff; }
+  .r-complete-actions .archive-only-btn { background: rgba(0,0,0,0.10); color: inherit; }
+  .r-barcode { margin-top: 8px; text-align: center; opacity: .82; }
+  .r-barcode svg { width: 100%; height: 26px; display: block; }
+  .r-barcode-num { font-size: 9px; letter-spacing: 2px; margin-top: 2px; opacity: .7; }
+
+  /* ================= 4 种归档完成特效 ================= */
+  @keyframes animCrumple {
+    0%   { transform: scale(1) rotate(0deg); clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); filter: brightness(1); opacity: 1; }
+    28%  { transform: scale(.86, .88) rotate(-5deg); clip-path: polygon(4% 2%, 95% 0%, 99% 94%, 8% 98%); filter: contrast(1.15) brightness(.95); }
+    55%  { transform: scale(.46) rotate(14deg); clip-path: polygon(18% 8%, 76% 4%, 92% 38%, 84% 88%, 32% 94%, 8% 58%); filter: contrast(1.3) brightness(.88); opacity: .96; }
+    80%  { transform: translate(110px, 75px) scale(.24) rotate(115deg); clip-path: circle(44% at 50% 50%); opacity: .75; }
+    100% { transform: translate(190px, 160px) scale(.06) rotate(220deg); clip-path: circle(40% at 50% 50%); opacity: 0; }
+  }
+  .receipt-card.effect-crumple { animation: animCrumple .64s cubic-bezier(.42, .05, .65, 1) forwards; pointer-events: none; }
+
+  @keyframes animFold {
+    0%   { transform: perspective(760px) rotateX(0deg) scaleY(1); opacity: 1; }
+    38%  { transform: perspective(760px) rotateX(68deg) scaleY(.52); filter: brightness(.92); opacity: 1; }
+    70%  { transform: perspective(760px) rotateX(132deg) scaleY(.24) translateY(-16px); filter: brightness(.85); opacity: .88; }
+    100% { transform: perspective(760px) rotateX(175deg) scale(.22) translate(90px, 120px); opacity: 0; }
+  }
+  .receipt-card.effect-fold { transform-origin: center center; animation: animFold .62s cubic-bezier(.4, 0, .2, 1) forwards; pointer-events: none; }
+
+  @keyframes animFade {
+    0%   { transform: translateY(0) scale(1); opacity: 1; }
+    100% { transform: translateY(-18px) scale(.94); opacity: 0; }
+  }
+  .receipt-card.effect-fade { animation: animFade .42s ease forwards; pointer-events: none; }
+
+  .tear-clone {
+    position: absolute; pointer-events: none; z-index: 55;
+    filter: drop-shadow(0 10px 18px rgba(0,0,0,.22));
+  }
+  @keyframes tearTopHalf {
+    0%   { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+    25%  { transform: translate(-8px, -10px) rotate(-4deg); opacity: 1; }
+    100% { transform: translate(-54px, 72px) rotate(-22deg) scale(.85); opacity: 0; }
+  }
+  @keyframes tearBottomHalf {
+    0%   { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+    25%  { transform: translate(10px, 8px) rotate(5deg); opacity: 1; }
+    100% { transform: translate(62px, 115px) rotate(26deg) scale(.82); opacity: 0; }
+  }
+  .tear-clone.top-half { clip-path: polygon(0 0, 100% 0, 100% 48%, 88% 52%, 75% 47%, 62% 53%, 48% 48%, 35% 52%, 20% 47%, 8% 52%, 0 49%); animation: tearTopHalf .66s cubic-bezier(.32,.08,.55,1) forwards; }
+  .tear-clone.bottom-half { clip-path: polygon(0 49%, 8% 52%, 20% 47%, 35% 52%, 48% 48%, 62% 53%, 75% 47%, 88% 52%, 100% 48%, 100% 100%, 0 100%); animation: tearBottomHalf .66s cubic-bezier(.32,.08,.55,1) forwards; }
+
+  /* ================= 右下角小票叠（Stack） ================= */
+  .stack-dock {
+    position: absolute; right: 20px; bottom: 20px; z-index: 42;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+  }
+  .stack-tray {
+    width: 224px; padding: 11px 13px; border-radius: 16px;
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-card);
+    cursor: pointer; position: relative;
+  }
+  .stack-tray::before, .stack-tray::after {
+    content: ""; position: absolute; left: 8px; right: 8px; height: 10px; border-radius: 10px 10px 0 0;
+    background: var(--surface-sub); border: 1px solid var(--border); border-bottom: none; z-index: -1;
+  }
+  .stack-tray::before { top: -6px; }
+  .stack-tray::after { top: -11px; left: 16px; right: 16px; opacity: .75; }
+  .stack-fan {
+    width: 280px; max-height: 320px; overflow-y: auto; padding: 10px; border-radius: 16px;
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-card);
+    display: none; flex-direction: column; gap: 8px;
+  }
+  .stack-fan.open { display: flex; }
+  .stack-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-sub);
+    font-size: 12px;
+  }
+
+  /* ================= 宽幅「小票箱」管理弹窗 ================= */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(10, 14, 22, 0.52); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    width: min(980px, 95vw); max-height: 86vh; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 22px; overflow: hidden;
+    display: flex; flex-direction: column; box-shadow: 0 28px 64px rgba(0,0,0,.38);
+  }
+  .modal-head {
+    padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--surface-sub);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .modal-filters {
+    padding: 10px 20px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap;
+    align-items: center; gap: 8px;
+  }
+  .modal-grid {
+    flex: 1; overflow-y: auto; padding: 18px 20px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; align-items: start;
+  }
+  .archive-card {
+    border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--surface-sub);
+    display: flex; flex-direction: column;
+  }
+  .archive-card-preview { padding: 12px; font-family: var(--font-mono); font-size: 11.5px; }
+  .archive-card-foot {
+    padding: 8px 10px; border-top: 1px solid var(--border); background: var(--surface);
+    display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap;
+  }
+
+  /* Toast */
+  .toast-host {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 140;
+    display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+  }
+  .toast {
+    background: #14161a; color: #fff; font-size: 12px; font-weight: 600;
+    padding: 8px 14px; border-radius: 999px; box-shadow: 0 10px 24px rgba(0,0,0,.28);
+    animation: fadeInUp .18s ease;
+  }
+  @keyframes fadeInUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body class="skin-minimal">
+<div class="app-shell">
+  <!-- ================= 顶部控制栏 ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>日历 × Receipt Note</span>
+      <span class="brand-badge">高保真可交互原型</span>
+    </div>
+    <div class="topbar-controls">
+      <div class="ctrl-group">
+        <span class="ctrl-label">皮肤</span>
+        <select id="skinSelect" class="mini-select" title="切换 6 套日历皮肤（默认联动打印机与小票）">
+          <option value="minimal">极简留白</option>
+          <option value="neu">新拟态</option>
+          <option value="warm-wood">温暖原木</option>
+          <option value="cny">新年中国红</option>
+          <option value="press">报纸印刷</option>
+          <option value="vapor">蒸汽波</option>
+        </select>
+        <button id="darkToggle" class="btn sm" title="切换深浅模式">☀️ 浅色</button>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">归档特效</span>
+        <select id="effectSelect" class="mini-select" title="小票全部完成归档时的特效">
+          <option value="crumple">🧻 揉成纸团 (默认)</option>
+          <option value="tear">✂️ 撕裂</option>
+          <option value="fold">📄 折叠收起</option>
+          <option value="fade">✨ 极简淡出</option>
+        </select>
+      </div>
+
+      <button id="soundToggle" class="btn active-pill" title="Web Audio 纯代码合成音效开关">🔊 音效开</button>
+      <button id="printerPinToggle" class="btn" title="设置迷你打印机是否常驻桌面">📌 打印机常驻: 关</button>
+      <button id="printerToggle" class="btn primary" title="全局快捷键 Alt+R 唤起/隐藏打印机">🖨️ 打印机 (Alt+R)</button>
+      <button id="openBoxBtn" class="btn" title="打开主窗口宽幅小票箱">
+        🧾 小票箱 <span id="boxCountBadge" class="count-pill">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ================= 主工作区 ================= -->
+  <div class="workspace">
+    <!-- 左侧：实时联动日历面板 -->
+    <aside class="calendar-pane">
+      <div class="cal-header">
+        <div>
+          <div class="cal-date-title">2026年12月25日 · 周五</div>
+          <div class="cal-sub">与桌面日历联动小票双向实时同步</div>
+        </div>
+        <button id="quickPrintTodayBtn" class="btn primary sm" title="把今日待办载入打印机">🖨️ 打印今日</button>
+      </div>
+      <div class="cal-body">
+        <div class="form-row">
+          <span class="ctrl-label">当前工作区</span>
+          <select id="calProjectFilter" class="form-field" style="height:28px;">
+            <option value="all">全部项目</option>
+            <option value="1">默认公司 / 日常待办</option>
+            <option value="2">星河科技 / 日历 Tauri</option>
+            <option value="3">个人生活 / 居家清单</option>
+          </select>
+        </div>
+
+        <section>
+          <div class="section-head">
+            <span>今日任务（母子联动一致）</span>
+            <span id="calTaskProgress">0/0</span>
+          </div>
+          <div id="calTaskList"></div>
+          <div class="quick-add-box">
+            <input id="quickAddTaskInput" class="text-input" placeholder="新增今日任务（测试小票 +1 角标）…" />
+            <button id="quickAddTaskBtn" class="btn sm primary">添加</button>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-head">
+            <span>今日布尔打卡（可选上票）</span>
+          </div>
+          <div id="calCheckinList" class="checkin-grid"></div>
+        </section>
+
+        <section>
+          <div class="section-head">
+            <span>每日备注（可选作票尾附注）</span>
+          </div>
+          <textarea id="calDailyNote" class="daily-note-area" placeholder="记录今日复盘或备忘…"></textarea>
+        </section>
+      </div>
+    </aside>
+
+    <!-- 右侧：模拟桌面画布（独立小票窗 + 迷你打印机 + 小票叠） -->
+    <main id="desktopStage" class="desktop-stage">
+      <div class="stage-hint">
+        💡 拖曳小票可自由摆放 · 双击自由小票正文可编辑 · 勾选全部自由项可写入日历并播归档特效 · 同屏上限 <b id="capText">8</b> 张
+      </div>
+
+      <!-- 独立小票挂载层 -->
+      <div id="receiptLayer"></div>
+
+      <!-- 迷你复古热敏小票打印机浮窗 -->
+      <section id="printerWin" class="printer-win">
+        <div id="printerBody" class="printer-body">
+          <div id="printerDragHandle" class="printer-head">
+            <div class="printer-brand">
+              <span id="printerLed" class="led"></span>
+              <span>RECEIPT PRINTER · M26</span>
+            </div>
+            <div class="printer-head-actions">
+              <button id="followSkinBtn" class="icon-chip" title="是否联动日历皮肤默认配色">🎨</button>
+              <button id="closePrinterBtn" class="icon-chip" title="隐藏打印机（非常驻时）">✕</button>
+            </div>
+          </div>
+
+          <div class="printer-tabs">
+            <button class="printer-tab active" data-mode="freeform">✏️ 自由小票</button>
+            <button class="printer-tab" data-mode="linked">📅 日历联动</button>
+          </div>
+
+          <!-- 自由小票输入区 -->
+          <div id="modeFreeform" class="printer-form">
+            <div class="form-row">
+              <input id="ffDate" type="date" class="form-field" value="2026-12-25" />
+              <select id="ffProject" class="form-field">
+                <option value="1">日常待办</option>
+                <option value="2">日历 Tauri</option>
+                <option value="3">居家清单</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <input id="ffTitle" class="form-field" placeholder="小票标题（可选，如：下午临时采购）" />
+              <select id="ffListStyle" class="form-field" style="flex:0 0 88px;" title="条目排版样式">
+                <option value="checklist">☑ 清单</option>
+                <option value="bullet">• 圆点</option>
+                <option value="dash">- 短横</option>
+                <option value="numbered">1. 编号</option>
+              </select>
+            </div>
+            <textarea id="ffBody" class="form-textarea" placeholder="每行一条，例如：&#10;寄出顺丰快递&#10;核对报销发票&#10;买手冲咖啡豆"></textarea>
+          </div>
+
+          <!-- 日历联动选择区 -->
+          <div id="modeLinked" class="printer-form" style="display:none;">
+            <div class="form-row">
+              <select id="lkSource" class="form-field">
+                <option value="today">今日待办（2026-12-25）</option>
+                <option value="single">单条含子任务的母任务</option>
+              </select>
+              <select id="lkSingleTask" class="form-field" style="display:none;"></select>
+            </div>
+            <div id="lkTaskCheckboxes" style="display:flex;flex-direction:column;gap:4px;font-size:12px;"></div>
+            <div style="border-top:1px dashed #d5dbe5;padding-top:6px;display:flex;gap:10px;font-size:11.5px;flex-wrap:wrap;">
+              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+                <input id="lkIncCheckins" type="checkbox" /> 附带今日布尔打卡
+              </label>
+              <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+                <input id="lkIncNote" type="checkbox" /> 附带每日备注
+              </label>
+            </div>
+          </div>
+
+          <!-- 纸色 / 机身色 / 胶带 / 字体 / 纸宽 / 条码快捷定制 -->
+          <div class="style-bar">
+            <span>机身</span>
+            <div id="housingSwatches" class="swatch-row"></div>
+            <span style="margin-left:4px;">纸色</span>
+            <div id="paperSwatches" class="swatch-row"></div>
+          </div>
+          <div class="style-bar" style="margin-top:5px;">
+            <select id="stylePresetSelect" class="mini-select" title="3 套小票质感版式">
+              <option value="classic">版式: 经典极简</option>
+              <option value="retro-pos">版式: 复古热敏</option>
+              <option value="craft-letterpress">版式: 棉纸活版</option>
+            </select>
+            <select id="tapeSelect" class="mini-select" title="顶部胶带/贴纸">
+              <option value="washi-cream">胶带: 米白和纸</option>
+              <option value="washi-grid">胶带: 浅蓝格纹</option>
+              <option value="washi-neon">胶带: 霓虹渐变</option>
+              <option value="stamp-red">贴纸: 朱砂印章</option>
+              <option value="star-gold">贴纸: 金色星星</option>
+              <option value="none">无装饰</option>
+            </select>
+            <select id="fontSelect" class="mini-select" title="字体">
+              <option value="mono">等宽热敏</option>
+              <option value="sans">无衬线</option>
+              <option value="hand">手写感</option>
+            </select>
+            <select id="widthSelect" class="mini-select" title="纸宽">
+              <option value="narrow">窄 236</option>
+              <option value="standard" selected>标 276</option>
+              <option value="wide">宽 318</option>
+            </select>
+            <label style="display:inline-flex;align-items:center;gap:2px;cursor:pointer;">
+              <input id="showTimeChk" type="checkbox" checked /> 时间
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:2px;cursor:pointer;">
+              <input id="showBarcodeChk" type="checkbox" checked /> 条码
+            </label>
+          </div>
+
+          <div class="printer-footer">
+            <button id="printActionBtn" class="print-btn">🖨️ 打印出纸</button>
+          </div>
+
+          <!-- 拟真出纸凹槽 + 拉丝金属锯齿切刀总成 + 悬挂出纸舞台 -->
+          <div class="paper-slot-wrap">
+            <div class="chute-bezel">
+              <div class="paper-slot">
+                <div class="thermal-glow"></div>
+                <div id="standbyLip" class="standby-lip"></div>
+              </div>
+              <div id="cutterBar" class="cutter-assembly" title="向右滑动切刀、单击自动一刀切，或直接下拉小票撕断">
+                <div class="cutter-shimmer"></div>
+                <div class="cutter-track"><div id="cutterFill" class="cutter-fill"></div></div>
+                <div id="cutterKnob" class="cutter-knob">✂</div>
+                <span class="cutter-label">滑刀切纸 · 单击一刀切 · 或直接下拉撕票 →</span>
+                <div class="metal-teeth"></div>
+              </div>
+            </div>
+            <div id="feedStage" class="feed-stage">
+              <div id="feedPreview" class="feed-paper-shell" style="display:none;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右下角小票叠（Stack） -->
+      <div class="stack-dock">
+        <div id="stackFan" class="stack-fan"></div>
+        <div id="stackTray" class="stack-tray" title="点击展开/收起小票叠">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <strong style="font-size:13px;">📚 小票叠 (Stack)</strong>
+            <span id="stackCountPill" class="count-pill">0</span>
+          </div>
+          <div style="font-size:11px;color:var(--fg-muted);margin-top:4px;display:flex;justify-content:space-between;">
+            <span>点击翻阅 / 抽出重贴</span>
+            <button id="gatherAllBtn" class="btn sm" style="height:20px;padding:0 6px;font-size:10px;">一键收拢</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ================= 宽幅「小票箱」管理弹窗 ================= -->
+<div id="boxModal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <strong style="font-size:15px;">🧾 小票箱 · 归档与桌面管理</strong>
+        <span style="font-size:12px;color:var(--fg-muted);margin-left:8px;">支持重贴回桌面、原生 Canvas 2× 导出 PNG 长图、绝不误删日历原任务</span>
+      </div>
+      <button id="closeBoxBtn" class="btn sm">✕ 关闭</button>
+    </div>
+    <div class="modal-filters">
+      <button class="btn sm active-pill box-tab" data-status="all">全部</button>
+      <button class="btn sm box-tab" data-status="archived">已归档</button>
+      <button class="btn sm box-tab" data-status="desktop">桌面中</button>
+      <button class="btn sm box-tab" data-status="stacked">小票叠</button>
+      <select id="boxKindFilter" class="form-field" style="flex:0 0 120px;height:26px;">
+        <option value="all">全部类型</option>
+        <option value="freeform">自由小票</option>
+        <option value="linked">日历联动</option>
+      </select>
+      <input id="boxSearchInput" class="text-input" style="max-width:220px;height:26px;" placeholder="搜索标题、条目或项目…" />
+    </div>
+    <div id="boxGrid" class="modal-grid"></div>
+  </div>
+</div>
+
+<div id="toastHost" class="toast-host"></div>
+<script>
+(() => {
+  'use strict';
+
+  /* ================= 常量与 6 套皮肤默认联动表 ================= */
+  const TODAY = '2026-12-25';
+  const MAX_DESKTOP_RECEIPTS = 8;
+  const PROJECTS = {
+    1: { id: 1, company: '默认公司', name: '日常待办' },
+    2: { id: 2, company: '星河科技', name: '日历 Tauri' },
+    3: { id: 3, company: '个人生活', name: '居家清单' },
+  };
+  const HOUSING_COLORS = {
+    silver: { label: '哑光白', bg: '#e8ecf2', ink: '#1d2430' },
+    slate:  { label: '雾蓝灰', bg: '#cfd9e8', ink: '#1a2740' },
+    walnut: { label: '胡桃木', bg: '#68462c', ink: '#fdf4e7' },
+    cny:    { label: '朱砂红', bg: '#a3282c', ink: '#fff5e4' },
+    ink:    { label: '铅字黑', bg: '#262522', ink: '#f2eee4' },
+    vapor:  { label: '赛博紫', bg: '#3c1b68', ink: '#fff0fb' },
+    mint:   { label: '复古薄荷', bg: '#b8dfd0', ink: '#16382c' },
+  };
+  const PAPER_COLORS = {
+    white:  { label: '经典白', bg: '#ffffff', ink: '#1c1d21', rule: 'rgba(28,29,33,.22)' },
+    cream:  { label: '复古米黄', bg: '#fbf3e0', ink: '#322618', rule: 'rgba(50,38,24,.24)' },
+    sakura: { label: '樱花粉', bg: '#fff0f6', ink: '#3d1c2b', rule: 'rgba(61,28,43,.22)' },
+    mint:   { label: '薄荷绿', bg: '#eefaf3', ink: '#173526', rule: 'rgba(23,53,38,.22)' },
+    sky:    { label: '淡天蓝', bg: '#eef6ff', ink: '#172c48', rule: 'rgba(23,44,72,.22)' },
+    kraft:  { label: '牛皮纸', bg: '#e8d5b5', ink: '#362614', rule: 'rgba(54,38,20,.28)' },
+    dark:   { label: '暗夜墨', bg: '#1e2027', ink: '#edf1f7', rule: 'rgba(237,241,247,.24)' },
+  };
+  const STYLE_PRESETS = {
+    classic:             { label: '经典极简' },
+    'retro-pos':         { label: '复古热敏' },
+    'craft-letterpress': { label: '棉纸活版' },
+  };
+  const STYLE_ORDER = ['classic', 'retro-pos', 'craft-letterpress'];
+  const SKIN_PRESETS = {
+    minimal:     { housing: 'silver', paper: 'white',  tape: 'washi-cream', stylePreset: 'classic' },
+    neu:         { housing: 'slate',  paper: 'sky',    tape: 'washi-grid',  stylePreset: 'classic' },
+    'warm-wood': { housing: 'walnut', paper: 'cream',  tape: 'washi-cream', stylePreset: 'craft-letterpress' },
+    cny:         { housing: 'cny',    paper: 'cream',  tape: 'stamp-red',   stylePreset: 'craft-letterpress' },
+    press:       { housing: 'ink',    paper: 'kraft',  tape: 'none',        stylePreset: 'retro-pos' },
+    vapor:       { housing: 'vapor',  paper: 'sakura', tape: 'washi-neon',  stylePreset: 'retro-pos' },
+  };
+
+  /* ================= Web Audio 纯代码合成音效引擎（0 音频文件） ================= */
+  const Sound = (() => {
+    let ctx = null;
+    const ensure = () => {
+      if (!state.prefs.soundEnabled) return null;
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx;
+    };
+    const noiseBuffer = (c, sec) => {
+      const len = Math.floor(c.sampleRate * sec);
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      return buf;
+    };
+    let lastGrainAt = 0;
+    return {
+      tick() {
+        const c = ensure(); if (!c) return;
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'triangle'; o.frequency.setValueAtTime(760, c.currentTime);
+        o.frequency.exponentialRampToValueAtTime(1180, c.currentTime + 0.045);
+        g.gain.setValueAtTime(0.08, c.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.055);
+        o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.06);
+      },
+      clutch() {
+        const c = ensure(); if (!c) return;
+        const t = c.currentTime;
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'triangle'; o.frequency.setValueAtTime(240, t);
+        o.frequency.exponentialRampToValueAtTime(95, t + 0.038);
+        g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.042);
+        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.045);
+      },
+      stepPulse(stepIdx = 0) {
+        const c = ensure(); if (!c) return;
+        const t = c.currentTime;
+        // 1) 温润低沉的微型胶辊步进微声
+        const o = c.createOscillator(), og = c.createGain();
+        o.type = 'sine';
+        const baseHz = 138 + (stepIdx % 3) * 10;
+        o.frequency.setValueAtTime(baseHz, t);
+        o.frequency.exponentialRampToValueAtTime(baseHz * 0.72, t + 0.028);
+        og.gain.setValueAtTime(0.022, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.032);
+        o.connect(og); og.connect(c.destination); o.start(t); o.stop(t + 0.034);
+        // 2) 细腻轻柔的热敏纸滑出摩擦声
+        const src = c.createBufferSource(); src.buffer = noiseBuffer(c, 0.044);
+        const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(2650, t); f.Q.value = 1.2;
+        const ng = c.createGain();
+        ng.gain.setValueAtTime(0.013, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.042);
+        src.connect(f); f.connect(ng); ng.connect(c.destination); src.start(t); src.stop(t + 0.044);
+      },
+      feed() {
+        for (let i = 0; i < 6; i++) setTimeout(() => this.stepPulse(i), i * 38);
+      },
+      tearGrain(speed = 0.5, progress = 0.5) {
+        const c = ensure(); if (!c) return;
+        const now = performance.now();
+        if (now - lastGrainAt < 26) return;
+        lastGrainAt = now;
+        const t = c.currentTime;
+        const src = c.createBufferSource(); src.buffer = noiseBuffer(c, 0.048);
+        const f = c.createBiquadFilter(); f.type = 'bandpass';
+        f.frequency.setValueAtTime(2200 + progress * 2200 + Math.min(speed, 2) * 550, t);
+        f.Q.value = 2.0;
+        const g = c.createGain();
+        const vol = Math.min(0.16, 0.045 + speed * 0.06);
+        g.gain.setValueAtTime(0.005, t); g.gain.linearRampToValueAtTime(vol, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.046);
+        src.connect(f); f.connect(g); g.connect(c.destination); src.start(t); src.stop(t + 0.048);
+      },
+      tear() {
+        const c = ensure(); if (!c) return;
+        const t = c.currentTime;
+        const src = c.createBufferSource(); src.buffer = noiseBuffer(c, 0.24);
+        const f = c.createBiquadFilter(); f.type = 'bandpass';
+        f.frequency.setValueAtTime(2600, t); f.frequency.exponentialRampToValueAtTime(5400, t + 0.14);
+        f.Q.value = 1.8;
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.01, t); g.gain.linearRampToValueAtTime(0.24, t + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        src.connect(f); f.connect(g); g.connect(c.destination); src.start(t); src.stop(t + 0.24);
+      },
+      land() {
+        const c = ensure(); if (!c) return;
+        const t = c.currentTime;
+        const src = c.createBufferSource(); src.buffer = noiseBuffer(c, 0.06);
+        const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(780, t);
+        const g = c.createGain();
+        g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+        src.connect(f); f.connect(g); g.connect(c.destination); src.start(t); src.stop(t + 0.06);
+      },
+      crumple() {
+        const c = ensure(); if (!c) return;
+        const t0 = c.currentTime;
+        [0, 0.14, 0.28, 0.42].forEach((offset, idx) => {
+          const t = t0 + offset;
+          const src = c.createBufferSource(); src.buffer = noiseBuffer(c, 0.15);
+          const f = c.createBiquadFilter(); f.type = 'bandpass';
+          f.frequency.setValueAtTime(1100 + idx * 380, t); f.Q.value = 2.2;
+          const g = c.createGain();
+          g.gain.setValueAtTime(0.005, t); g.gain.linearRampToValueAtTime(0.18 - idx * 0.02, t + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+          src.connect(f); f.connect(g); g.connect(c.destination); src.start(t); src.stop(t + 0.15);
+        });
+      },
+      fold() {
+        const c = ensure(); if (!c) return;
+        const t0 = c.currentTime;
+        [0, 0.22].forEach((offset) => {
+          const t = t0 + offset;
+          const src = c.createBufferSource(); src.buffer = noiseBuffer(c, 0.13);
+          const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(1350, t);
+          const g = c.createGain();
+          g.gain.setValueAtTime(0.004, t); g.gain.linearRampToValueAtTime(0.13, t + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+          src.connect(f); f.connect(g); g.connect(c.destination); src.start(t); src.stop(t + 0.13);
+        });
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(880, t0 + 0.42);
+        g.gain.setValueAtTime(0.07, t0 + 0.42); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.62);
+        o.connect(g); g.connect(c.destination); o.start(t0 + 0.42); o.stop(t0 + 0.64);
+      },
+      fade() {
+        const c = ensure(); if (!c) return;
+        const t = c.currentTime;
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(660, t);
+        o.frequency.exponentialRampToValueAtTime(990, t + 0.18);
+        g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.25);
+      },
+    };
+  })();
+
+  /* ================= 演示状态（模拟 SQLite + Zustand） ================= */
+  let nextTaskId = 104;
+  let nextReceiptId = 1005;
+  let topZ = 36;
+
+  const state = {
+    skin: 'minimal',
+    dark: false,
+    calProjectFilter: 'all',
+    printerOpen: true,
+    printerMode: 'freeform',
+    pendingDraft: null,
+    stackOpen: false,
+    boxStatusFilter: 'all',
+    boxKindFilter: 'all',
+    boxSearch: '',
+    prefs: {
+      followSkin: true,
+      housing: 'silver',
+      paper: 'white',
+      tape: 'washi-cream',
+      stylePreset: 'retro-pos',
+      font: 'mono',
+      width: 'standard',
+      showTimestamp: true,
+      showBarcode: true,
+      archiveEffect: 'crumple',
+      soundEnabled: true,
+      printerPinned: false,
+    },
+    tasks: [
+      {
+        id: 101, projectId: 2, title: '评审小票打印机融合交互稿', priority: 'high',
+        dueDate: TODAY, isCompleted: false, fromReceipt: false,
+        subtasks: [
+          { id: 1, title: '测试切纸刀点击与滑切手感', realCompleted: true },
+          { id: 2, title: '确认母子任务全端联动划掉规则', realCompleted: false },
+          { id: 3, title: '体验揉纸团 / 撕裂 / 折叠归档特效', realCompleted: false },
+        ],
+      },
+      {
+        id: 102, projectId: 2, title: '整理 SQLite v5 迁移表结构', priority: 'medium',
+        dueDate: TODAY, isCompleted: false, fromReceipt: false, subtasks: [],
+      },
+      {
+        id: 103, projectId: 1, title: '给设计团队同步 0.14 版本排期', priority: 'none',
+        dueDate: TODAY, isCompleted: true, fromReceipt: false, subtasks: [],
+      },
+    ],
+    checkins: [
+      { id: 1, name: '喝够 2L 水', done: true },
+      { id: 2, name: '颈椎拉伸 15min', done: false },
+      { id: 3, name: '睡前 3 分钟复盘', done: false },
+    ],
+    dailyNote: '今天重点敲定 Receipt Note 与日历的融合手感：热敏纸、滑切刀与归档特效要够干脆。',
+    receipts: [
+      {
+        id: 1001, kind: 'linked', projectId: 2, noteDate: TODAY,
+        title: '今日行动小票', status: 'desktop', pinned: false,
+        x: 382, y: 54, paper: 'white', tape: 'washi-cream', stylePreset: 'retro-pos', font: 'mono', width: 'standard',
+        showTimestamp: true, showBarcode: true, createdAt: '09:15',
+        linkedTaskIds: [101, 102], includeCheckins: true, checkinIds: [1, 2],
+        includeDailyNote: true, archivedEffect: null,
+      },
+      {
+        id: 1002, kind: 'freeform', projectId: 3, noteDate: TODAY,
+        title: '圣诞夜临时采买', listStyle: 'checklist', status: 'desktop', pinned: true,
+        x: 686, y: 74, paper: 'cream', tape: 'stamp-red', stylePreset: 'craft-letterpress', font: 'mono', width: 'standard',
+        showTimestamp: true, showBarcode: true, createdAt: '10:42', syncedToCalendar: false,
+        items: [
+          { id: 'i1', text: '取顺丰包裹（楼下驿站）', done: true },
+          { id: 'i2', text: '买浅烘手冲咖啡豆', done: true },
+          { id: 'i3', text: '勾选我即可触发「写入日历」提示！', done: false },
+        ],
+      },
+      {
+        id: 1003, kind: 'freeform', projectId: 1, noteDate: TODAY,
+        title: '会议速记要点', listStyle: 'bullet', status: 'stacked', pinned: false,
+        x: 420, y: 140, paper: 'mint', tape: 'washi-grid', stylePreset: 'classic', font: 'sans', width: 'narrow',
+        showTimestamp: true, showBarcode: false, createdAt: '10:05', syncedToCalendar: false,
+        items: [
+          { id: 'm1', text: '安装包体积红线保持 5~10 MB', done: true },
+          { id: 'm2', text: 'Web Audio 合成音效不打包音频文件', done: false },
+        ],
+      },
+      {
+        id: 1004, kind: 'freeform', projectId: 2, noteDate: '2026-12-24',
+        title: '平安夜收尾清单', listStyle: 'checklist', status: 'archived', pinned: false,
+        x: 420, y: 120, paper: 'sakura', tape: 'star-gold', stylePreset: 'craft-letterpress', font: 'mono', width: 'standard',
+        showTimestamp: true, showBarcode: true, createdAt: '21:18', syncedToCalendar: true,
+        archivedEffect: 'crumple',
+        items: [
+          { id: 'a1', text: '发布 v0.13.2 安装包校验文档', done: true },
+          { id: 'a2', text: '同步 CHANGELOG 与构建日志', done: true },
+        ],
+      },
+    ],
+  };
+
+  /* ================= 工具函数 ================= */
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function showToast(msg) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    $('toastHost').appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; setTimeout(() => el.remove(), 260); }, 2300);
+  }
+  function nowTimeStr() {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  function renderBarcodeSvg(code) {
+    let x = 2; const bars = [];
+    for (let i = 0; i < code.length; i++) {
+      const v = code.charCodeAt(i);
+      const w1 = (v % 3) + 1;
+      const g1 = ((v >> 2) % 2) + 1;
+      const w2 = ((v >> 3) % 2) + 1;
+      bars.push(`<rect x="${x}" y="0" width="${w1}" height="26" fill="currentColor"/>`);
+      x += w1 + g1;
+      bars.push(`<rect x="${x}" y="0" width="${w2}" height="26" fill="currentColor"/>`);
+      x += w2 + 1.5;
+    }
+    return `<svg viewBox="0 0 ${Math.max(x + 2, 120)} 26" preserveAspectRatio="none">${bars.join('')}</svg>`;
+  }
+
+  /* ================= 全端一致的任务/子任务完成逻辑（AGENTS.md 第 11 条） ================= */
+  function toggleTaskComplete(taskId) {
+    const task = state.tasks.find((t) => t.id === taskId);
+    if (!task) return;
+    task.isCompleted = !task.isCompleted;
+    // 注意：完成母任务仅展示层联动划掉子任务，不修改 subtask.realCompleted；取消完成自动恢复真实状态
+    Sound.tick();
+    renderAll();
+  }
+  function toggleSubtaskComplete(taskId, subId) {
+    const task = state.tasks.find((t) => t.id === taskId);
+    if (!task) return;
+    const sub = task.subtasks.find((s) => s.id === subId);
+    if (!sub) return;
+    sub.realCompleted = !sub.realCompleted;
+    Sound.tick();
+    renderAll();
+  }
+  function toggleCheckin(defId) {
+    const c = state.checkins.find((x) => x.id === defId);
+    if (!c) return;
+    c.done = !c.done;
+    Sound.tick();
+    renderAll();
+  }
+
+  /* ================= 左侧实时日历面板渲染 ================= */
+  function renderCalendar() {
+    const filter = state.calProjectFilter;
+    const visible = state.tasks.filter((t) => filter === 'all' || String(t.projectId) === filter);
+    const doneCount = visible.filter((t) => t.isCompleted).length;
+    $('calTaskProgress').textContent = `${doneCount}/${visible.length}`;
+
+    $('calTaskList').innerHTML = visible.map((t) => {
+      const proj = PROJECTS[t.projectId]?.name || '默认项目';
+      const subsHtml = t.subtasks.length ? `<div class="cal-subtasks">${t.subtasks.map((s) => {
+        const displayDone = t.isCompleted || s.realCompleted;
+        return `<div class="cal-sub-row ${displayDone ? 'done' : ''}" data-cal-sub="${t.id}:${s.id}">
+          <span class="chk ${displayDone ? 'checked' : ''}">${displayDone ? '✓' : ''}</span>
+          <span>${esc(s.title)}</span>
+        </div>`;
+      }).join('')}</div>` : '';
+      return `<div class="cal-task ${t.isCompleted ? 'done' : ''}">
+        <div class="cal-task-row" data-cal-task="${t.id}">
+          <span class="chk ${t.isCompleted ? 'checked' : ''}">${t.isCompleted ? '✓' : ''}</span>
+          <span class="cal-task-title">${esc(t.title)}</span>
+          ${t.priority === 'high' ? '<span class="tag-chip high">高</span>' : ''}
+          ${t.fromReceipt ? '<span class="tag-chip from-receipt">来自小票</span>' : `<span class="tag-chip">${esc(proj)}</span>`}
+        </div>
+        ${subsHtml}
+      </div>`;
+    }).join('');
+
+    $('calCheckinList').innerHTML = state.checkins.map((c) => `
+      <button class="checkin-pill ${c.done ? 'done' : ''}" data-cal-checkin="${c.id}">
+        <span>${c.done ? '☑' : '☐'}</span><span>${esc(c.name)}</span>
+      </button>
+    `).join('');
+
+    const noteEl = $('calDailyNote');
+    if (document.activeElement !== noteEl) noteEl.value = state.dailyNote;
+  }
+
+  /* ================= 皮肤与打印机联动外观 ================= */
+  function applySkinAndTheme() {
+    document.body.className = `skin-${state.skin}${state.dark ? ' dark' : ''}`;
+    if (state.prefs.followSkin) {
+      const preset = SKIN_PRESETS[state.skin] || SKIN_PRESETS.minimal;
+      state.prefs.housing = preset.housing;
+      state.prefs.paper = preset.paper;
+      state.prefs.tape = preset.tape;
+      state.prefs.stylePreset = preset.stylePreset;
+    }
+    const h = HOUSING_COLORS[state.prefs.housing] || HOUSING_COLORS.silver;
+    const p = PAPER_COLORS[state.prefs.paper] || PAPER_COLORS.white;
+    const body = $('printerBody');
+    body.style.setProperty('--printer-housing', h.bg);
+    body.style.setProperty('--printer-ink', h.ink);
+    body.style.setProperty('--standby-paper', p.bg);
+    $('stylePresetSelect').value = state.prefs.stylePreset;
+    $('tapeSelect').value = state.prefs.tape;
+    $('darkToggle').textContent = state.dark ? '🌙 深色' : '☀️ 浅色';
+    $('followSkinBtn').style.opacity = state.prefs.followSkin ? '1' : '0.45';
+    renderSwatches();
+  }
+  function renderSwatches() {
+    $('housingSwatches').innerHTML = Object.entries(HOUSING_COLORS).map(([k, v]) =>
+      `<span class="swatch ${state.prefs.housing === k ? 'active' : ''}" data-housing="${k}" style="background:${v.bg}" title="机身: ${v.label}"></span>`
+    ).join('');
+    $('paperSwatches').innerHTML = Object.entries(PAPER_COLORS).map(([k, v]) =>
+      `<span class="swatch ${state.prefs.paper === k ? 'active' : ''}" data-paper="${k}" style="background:${v.bg}" title="纸色: ${v.label}"></span>`
+    ).join('');
+  }
+
+  /* ================= 联动任务选择器渲染 ================= */
+  function renderLinkedPicker() {
+    const src = $('lkSource').value;
+    const singleSel = $('lkSingleTask');
+    const box = $('lkTaskCheckboxes');
+    if (src === 'single') {
+      singleSel.style.display = 'block';
+      const prev = singleSel.value;
+      singleSel.innerHTML = state.tasks.map((t) =>
+        `<option value="${t.id}">${esc(t.title)} (${t.subtasks.length} 子任务)</option>`
+      ).join('');
+      if (prev && state.tasks.some((t) => String(t.id) === prev)) singleSel.value = prev;
+      box.innerHTML = '<div style="font-size:11px;color:#64748b;">将打印所选母任务及其全部子任务作为专攻小票。</div>';
+    } else {
+      singleSel.style.display = 'none';
+      box.innerHTML = state.tasks.map((t) => `
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" class="lk-task-chk" value="${t.id}" ${!t.isCompleted ? 'checked' : ''} />
+          <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${t.isCompleted ? 'text-decoration:line-through;opacity:.55;' : ''}">${esc(t.title)}</span>
+        </label>
+      `).join('') || '<div style="font-size:11px;color:#64748b;">今日暂无任务</div>';
+    }
+  }
+
+  /* ================= 票面 HTML 构建（打印机预览 & 桌面独立小票共用） ================= */
+  function tapeHtml(tape) {
+    if (!tape || tape === 'none') return '';
+    if (tape === 'stamp-red') return '<div class="tape tape-stamp-red">印</div>';
+    if (tape === 'star-gold') return '<div class="tape tape-star-gold">★</div>';
+    return `<div class="tape tape-${esc(tape)}"></div>`;
+  }
+  function getMissingTodayTasks(r) {
+    if (r.kind !== 'linked' || r.noteDate !== TODAY) return [];
+    return state.tasks.filter((t) => !t.isCompleted && !r.linkedTaskIds.includes(t.id));
+  }
+  function isReceiptAllDone(r) {
+    if (r.kind === 'freeform') {
+      return r.items.length > 0 && r.items.every((i) => i.done);
+    }
+    const tasks = r.linkedTaskIds.map((id) => state.tasks.find((t) => t.id === id)).filter(Boolean);
+    const checks = r.includeCheckins ? r.checkinIds.map((id) => state.checkins.find((c) => c.id === id)).filter(Boolean) : [];
+    if (tasks.length === 0 && checks.length === 0) return false;
+    return tasks.every((t) => t.isCompleted) && checks.every((c) => c.done);
+  }
+  function buildPaperInnerHtml(r, isPreview = false) {
+    const proj = PROJECTS[r.projectId]?.name || '默认项目';
+    const missing = isPreview ? [] : getMissingTodayTasks(r);
+    const allDone = !isPreview && isReceiptAllDone(r);
+    let bodyHtml = '';
+
+    if (r.kind === 'freeform') {
+      bodyHtml = `<div class="receipt-items">${r.items.map((item, idx) => {
+        const marker = r.listStyle === 'bullet' ? '•' : r.listStyle === 'dash' ? '–' : r.listStyle === 'numbered' ? `${idx + 1}.` : '';
+        const box = r.listStyle === 'checklist'
+          ? `<span class="r-item-box ${item.done ? 'done' : ''}" data-ff-toggle="${r.id}:${item.id}">${item.done ? '✓' : ''}</span>`
+          : `<span style="opacity:.75;min-width:14px;cursor:pointer;" data-ff-toggle="${r.id}:${item.id}">${marker}</span>`;
+        return `<div class="r-item">${box}<span class="r-item-text ${item.done ? 'done' : ''}" data-ff-edit="${r.id}:${item.id}" title="双击编辑条目">${esc(item.text)}</span></div>`;
+      }).join('')}</div>`;
+      if (!isPreview) {
+        bodyHtml += `<div class="r-inline-add"><input type="text" placeholder="+ 回车追加一条…" data-ff-add="${r.id}" /></div>`;
+      }
+    } else {
+      const tasks = r.linkedTaskIds.map((id) => state.tasks.find((t) => t.id === id)).filter(Boolean);
+      bodyHtml = `<div class="receipt-items">${tasks.map((t) => {
+        const subs = t.subtasks.length ? `<div class="r-sub-list">${t.subtasks.map((s) => {
+          const d = t.isCompleted || s.realCompleted;
+          return `<div class="r-item">
+            <span class="r-item-box ${d ? 'done' : ''}" style="width:12px;height:12px;font-size:9px;" data-lk-sub="${t.id}:${s.id}">${d ? '✓' : ''}</span>
+            <span class="r-item-text ${d ? 'done' : ''}">${esc(s.title)}</span>
+          </div>`;
+        }).join('')}</div>` : '';
+        return `<div><div class="r-item">
+          <span class="r-item-box ${t.isCompleted ? 'done' : ''}" data-lk-task="${t.id}">${t.isCompleted ? '✓' : ''}</span>
+          <span class="r-item-text ${t.isCompleted ? 'done' : ''}">${esc(t.title)}</span>
+        </div>${subs}</div>`;
+      }).join('') || '<div style="opacity:.6;">（无关联任务）</div>'}</div>`;
+
+      if (r.includeCheckins && r.checkinIds?.length) {
+        const cList = r.checkinIds.map((id) => state.checkins.find((c) => c.id === id)).filter(Boolean);
+        bodyHtml += `<div class="r-divider"></div><div style="font-size:.86em;opacity:.7;margin-bottom:4px;">今日打卡</div><div class="receipt-items">${cList.map((c) => `
+          <div class="r-item">
+            <span class="r-item-box ${c.done ? 'done' : ''}" data-lk-checkin="${c.id}">${c.done ? '✓' : ''}</span>
+            <span class="r-item-text ${c.done ? 'done' : ''}">${esc(c.name)}</span>
+          </div>`).join('')}</div>`;
+      }
+      if (r.includeDailyNote && state.dailyNote.trim()) {
+        bodyHtml += `<div class="r-divider"></div><div class="r-note-box">📝 ${esc(state.dailyNote)}</div>`;
+      }
+    }
+
+    let bannerHtml = '';
+    if (allDone && r.kind === 'freeform' && !r.syncedToCalendar) {
+      bannerHtml = `<div class="r-complete-banner">
+        <div>🎉 全部完成！是否写入「<b>${esc(proj)} · ${esc(r.noteDate)}</b>」日历？</div>
+        <div class="r-complete-actions">
+          <button class="commit-btn" data-commit-cal="${r.id}">写入日历并归档</button>
+          <button class="archive-only-btn" data-archive="${r.id}">仅归档</button>
+        </div>
+      </div>`;
+    } else if (allDone) {
+      bannerHtml = `<div class="r-complete-banner">
+        <div>🎉 本张小票已全部完成！</div>
+        <div class="r-complete-actions">
+          <button class="commit-btn" data-archive="${r.id}">播特效归档</button>
+        </div>
+      </div>`;
+    }
+
+    const style = r.stylePreset || 'classic';
+    const barcodeCode = `RN-${r.noteDate.replace(/-/g, '')}-${String(r.id).padStart(4, '0')}`;
+    const totalCount = r.kind === 'freeform'
+      ? r.items.length
+      : r.linkedTaskIds.filter((id) => state.tasks.some((t) => t.id === id)).length;
+    const doneCount = r.kind === 'freeform'
+      ? r.items.filter((i) => i.done).length
+      : r.linkedTaskIds.filter((id) => state.tasks.find((t) => t.id === id)?.isCompleted).length;
+    const ratePct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
+
+    const toolbar = isPreview ? '' : `<div class="receipt-toolbar" data-drag-receipt="${r.id}">
+      <div style="display:flex;align-items:center;gap:5px;">
+        <span class="receipt-kind-badge ${r.kind === 'linked' ? 'linked' : ''}">${r.kind === 'linked' ? '日历联动' : '自由小票'}</span>
+        ${missing.length ? `<button class="sync-new-badge" data-sync-new="${r.id}" title="把今天新加的任务拉入这张小票">+${missing.length} 新增</button>` : ''}
+      </div>
+      <div class="receipt-actions">
+        <button class="r-btn" data-cycle-style="${r.id}" title="切换小票版式（当前：${STYLE_PRESETS[style]?.label || '经典极简'}）">✦</button>
+        <button class="r-btn ${r.pinned ? 'active' : ''}" data-pin="${r.id}" title="单张置顶/取消">📌</button>
+        <button class="r-btn" data-stack="${r.id}" title="收进小票叠">📚</button>
+        <button class="r-btn" data-archive="${r.id}" title="播归档特效并归档">✓</button>
+        <button class="r-btn" data-del="${r.id}" title="删除小票（不删日历原任务）">🗑</button>
+      </div>
+    </div>`;
+
+    const titleNode = r.title
+      ? `<div class="receipt-title" ${!isPreview && r.kind === 'freeform' ? `data-ff-title="${r.id}" title="双击改标题"` : ''}>${esc(r.title)}</div>`
+      : '';
+    const headerBlock = style === 'retro-pos'
+      ? `<div class="pos-banner"><div class="pos-store">*** CALENDAR POS · NO.${String(r.id).padStart(4, '0')} ***</div>${titleNode}</div>`
+      : titleNode;
+    const styleFooter = style === 'retro-pos'
+      ? `<div class="pos-summary">
+           <div class="pos-sum-row"><span>ITEMS COMPLETED</span><span>${doneCount} / ${totalCount} (${ratePct}%)</span></div>
+           <div class="pos-thanks">THANK YOU · HAVE A PRODUCTIVE DAY</div>
+         </div>`
+      : style === 'craft-letterpress'
+        ? `<div class="craft-seal">
+             <span>LETTERPRESS · NO.${String(r.id).padStart(4, '0')}</span>
+             <span class="craft-seal-pill">${allDone ? 'DONE' : `${doneCount}/${totalCount}`}</span>
+           </div>`
+        : '';
+
+    const coreInner = `
+      ${toolbar}
+      ${r.showTimestamp ? `<div class="receipt-meta"><span>${esc(proj)}</span><span>${esc(r.noteDate)} ${esc(r.createdAt)}</span></div>` : ''}
+      ${headerBlock}
+      ${bodyHtml}
+      ${styleFooter}
+      ${bannerHtml}
+      ${r.showBarcode ? `<div class="r-barcode">${renderBarcodeSvg(barcodeCode)}<div class="r-barcode-num">${barcodeCode}</div></div>` : ''}
+    `;
+
+    const sheetContent = style === 'craft-letterpress'
+      ? `<div class="craft-frame">
+           <span class="craft-corner tl">⌜</span><span class="craft-corner tr">⌝</span>
+           <span class="craft-corner bl">⌞</span><span class="craft-corner br">⌟</span>
+           ${coreInner}
+         </div>`
+      : coreInner;
+
+    return `
+      ${isPreview ? '' : tapeHtml(r.tape)}
+      <span class="paper-edge top"></span>
+      <div class="paper-sheet">
+        ${sheetContent}
+      </div>
+      <span class="paper-edge bottom"></span>
+    `;
+  }
+
+  /* ================= 桌面独立小票渲染 ================= */
+  function renderDesktopReceipts() {
+    const layer = $('receiptLayer');
+    const desktopList = state.receipts.filter((r) => r.status === 'desktop');
+    layer.innerHTML = desktopList.map((r) => {
+      const p = PAPER_COLORS[r.paper] || PAPER_COLORS.white;
+      const style = r.stylePreset || 'classic';
+      return `<article class="receipt-card style-${style} width-${r.width} font-${r.font} size-md ${r.pinned ? 'pinned' : ''}"
+        data-receipt-id="${r.id}"
+        style="left:${r.x}px;top:${r.y}px;--paper-bg:${p.bg};--paper-ink:${p.ink};--paper-rule:${p.rule};z-index:${r.z || (r.pinned ? 35 : 15)};">
+        ${buildPaperInnerHtml(r, false)}
+      </article>`;
+    }).join('');
+  }
+
+  /* ================= 小票叠（Stack）渲染 ================= */
+  function renderStack() {
+    const stacked = state.receipts.filter((r) => r.status === 'stacked');
+    $('stackCountPill').textContent = String(stacked.length);
+    const fan = $('stackFan');
+    fan.classList.toggle('open', state.stackOpen);
+    if (!stacked.length) {
+      fan.innerHTML = '<div style="font-size:12px;color:var(--fg-muted);text-align:center;padding:12px 0;">小票叠暂无小票，点卡片上的 📚 可收拢</div>';
+      return;
+    }
+    fan.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
+      <span style="font-size:11px;font-weight:700;color:var(--fg-muted);">已收拢 ${stacked.length} 张</span>
+      <button class="btn sm" id="scatterAllBtn">全部散开</button>
+    </div>` + stacked.map((r) => `
+      <div class="stack-item">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.title || '无标题小票')}</div>
+          <div style="font-size:10.5px;color:var(--fg-muted);">${r.kind === 'linked' ? '日历联动' : '自由小票'} · ${esc(r.noteDate)}</div>
+        </div>
+        <button class="btn sm primary" data-unstack="${r.id}">抽出</button>
+      </div>
+    `).join('');
+  }
+
+  /* ================= 宽幅「小票箱」弹窗渲染 ================= */
+  function renderBoxModal() {
+    $('boxCountBadge').textContent = String(state.receipts.length);
+    if (!$('boxModal').classList.contains('open')) return;
+    const kw = state.boxSearch.trim().toLowerCase();
+    const list = state.receipts.filter((r) => {
+      if (state.boxStatusFilter !== 'all' && r.status !== state.boxStatusFilter) return false;
+      if (state.boxKindFilter !== 'all' && r.kind !== state.boxKindFilter) return false;
+      if (!kw) return true;
+      const proj = PROJECTS[r.projectId]?.name || '';
+      const text = [r.title, proj, r.noteDate, ...(r.items || []).map((i) => i.text)].join(' ').toLowerCase();
+      return text.includes(kw);
+    });
+    const statusLabel = { desktop: '桌面中', stacked: '小票叠', archived: '已归档' };
+    const effectLabel = { crumple: '揉成纸团', tear: '撕裂', fold: '折叠', fade: '淡出' };
+    $('boxGrid').innerHTML = list.map((r) => {
+      const p = PAPER_COLORS[r.paper] || PAPER_COLORS.white;
+      const lines = r.kind === 'freeform'
+        ? r.items.map((i) => `${i.done ? '☑' : '☐'} ${i.text}`)
+        : r.linkedTaskIds.map((id) => {
+            const t = state.tasks.find((x) => x.id === id);
+            return t ? `${t.isCompleted ? '☑' : '☐'} ${t.title}` : '（已移除任务）';
+          });
+      return `<div class="archive-card">
+        <div class="archive-card-preview" style="background:${p.bg};color:${p.ink};">
+          <div style="display:flex;justify-content:space-between;font-size:10px;opacity:.7;margin-bottom:5px;">
+            <span>${r.kind === 'linked' ? '日历联动' : '自由小票'} · ${STYLE_PRESETS[r.stylePreset || 'classic']?.label} · ${statusLabel[r.status]}</span>
+            <span>${esc(r.noteDate)}</span>
+          </div>
+          <div style="font-weight:800;font-size:13px;margin-bottom:5px;">${esc(r.title || '无标题小票')}</div>
+          ${lines.slice(0, 5).map((l) => `<div style="margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(l)}</div>`).join('')}
+          ${r.archivedEffect ? `<div style="margin-top:6px;font-size:10px;opacity:.65;">归档特效：${effectLabel[r.archivedEffect] || r.archivedEffect}${r.syncedToCalendar ? ' · 已入日历' : ''}</div>` : ''}
+        </div>
+        <div class="archive-card-foot">
+          ${r.status !== 'desktop' ? `<button class="btn sm primary" data-repin="${r.id}">贴回桌面</button>` : ''}
+          <button class="btn sm" data-export-png="${r.id}">⬇ PNG 长图</button>
+          <button class="btn sm" data-box-del="${r.id}" style="color:var(--danger);">彻底删除</button>
+        </div>
+      </div>`;
+    }).join('') || '<div style="grid-column:1/-1;text-align:center;padding:42px;color:var(--fg-muted);">没有匹配的小票记录</div>';
+  }
+
+  /* ================= 原生 Canvas 2D 2× PNG 长图导出（零重库） ================= */
+  function exportReceiptPng(receiptId) {
+    const r = state.receipts.find((x) => x.id === receiptId);
+    if (!r) return;
+    const p = PAPER_COLORS[r.paper] || PAPER_COLORS.white;
+    const lines = r.kind === 'freeform'
+      ? r.items.map((i) => `${i.done ? '[✓] ' : '[ ] '}${i.text}`)
+      : r.linkedTaskIds.map((id) => {
+          const t = state.tasks.find((x) => x.id === id);
+          return t ? `${t.isCompleted ? '[✓] ' : '[ ] '}${t.title}` : '[ ] (已移除)';
+        });
+    const W = 340, pad = 24, lineH = 22;
+    const style = r.stylePreset || 'classic';
+    const H = 152 + Math.max(lines.length, 1) * lineH + (r.showBarcode ? 48 : 0);
+    const scale = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = W * scale; canvas.height = H * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+
+    // 锯齿纸外形
+    ctx.fillStyle = p.bg;
+    ctx.beginPath();
+    ctx.moveTo(0, 8);
+    for (let x = 0; x < W; x += 12) { ctx.lineTo(x + 6, 0); ctx.lineTo(x + 12, 8); }
+    ctx.lineTo(W, H - 8);
+    for (let x = W; x > 0; x -= 12) { ctx.lineTo(x - 6, H); ctx.lineTo(x - 12, H - 8); }
+    ctx.closePath();
+    ctx.fill();
+
+    // 按三套版式绘制质感细节
+    if (style === 'craft-letterpress') {
+      ctx.strokeStyle = p.rule; ctx.lineWidth = 1;
+      ctx.strokeRect(12, 16, W - 24, H - 32);
+      ctx.strokeRect(16, 20, W - 32, H - 40);
+    } else if (style === 'retro-pos') {
+      const grad = ctx.createLinearGradient(0, 0, W, 0);
+      grad.addColorStop(0, 'rgba(0,0,0,0.06)');
+      grad.addColorStop(0.15, 'rgba(255,255,255,0.12)');
+      grad.addColorStop(0.85, 'rgba(0,0,0,0.02)');
+      grad.addColorStop(1, 'rgba(0,0,0,0.07)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 8, W, H - 16);
+    }
+
+    ctx.fillStyle = p.ink;
+    ctx.font = '11px Consolas, monospace';
+    ctx.globalAlpha = 0.65;
+    ctx.fillText(`${PROJECTS[r.projectId]?.name || '默认项目'} · ${r.noteDate} ${r.createdAt}`, pad, 38);
+    ctx.globalAlpha = 1;
+    ctx.font = 'bold 16px "Microsoft YaHei UI", sans-serif';
+    ctx.fillText(r.title || '热敏小票', pad, 64);
+    ctx.strokeStyle = p.rule;
+    if (style === 'retro-pos') {
+      ctx.beginPath(); ctx.moveTo(pad, 74); ctx.lineTo(W - pad, 74); ctx.moveTo(pad, 77); ctx.lineTo(W - pad, 77); ctx.stroke();
+    } else {
+      ctx.setLineDash(style === 'classic' ? [4, 3] : []);
+      ctx.beginPath(); ctx.moveTo(pad, 76); ctx.lineTo(W - pad, 76); ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    ctx.font = '13px Consolas, "Microsoft YaHei UI", monospace';
+    lines.forEach((line, idx) => ctx.fillText(line.slice(0, 26), pad, 102 + idx * lineH));
+
+    if (r.showBarcode) {
+      const by = H - 56;
+      let bx = pad;
+      const code = `RN-${r.noteDate.replace(/-/g, '')}-${String(r.id).padStart(4, '0')}`;
+      ctx.fillStyle = p.ink; ctx.globalAlpha = 0.85;
+      for (let i = 0; i < code.length && bx < W - pad - 4; i++) {
+        const v = code.charCodeAt(i);
+        const bw = (v % 3) + 1.5;
+        ctx.fillRect(bx, by, bw, 24);
+        bx += bw + ((v >> 2) % 2) + 2;
+      }
+      ctx.font = '10px Consolas, monospace';
+      ctx.fillText(code, pad, by + 36);
+    }
+
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `小票_${r.noteDate}_${r.id}.png`;
+    a.click();
+    showToast(`已导出 2× 高清 PNG 长图：小票_${r.noteDate}_${r.id}.png`);
+  }
+
+  /* ================= 4 种归档完成特效执行器 ================= */
+  function archiveReceiptWithEffect(receiptId) {
+    const r = state.receipts.find((x) => x.id === receiptId);
+    if (!r || r.status === 'archived') return;
+    const effect = state.prefs.archiveEffect || 'crumple';
+    const cardEl = document.querySelector(`.receipt-card[data-receipt-id="${receiptId}"]`);
+
+    const finalize = () => {
+      r.status = 'archived';
+      r.pinned = false;
+      r.archivedEffect = effect;
+      renderAll();
+      const labels = { crumple: '揉成纸团', tear: '撕裂', fold: '折叠收起', fade: '极简淡出' };
+      showToast(`已通过「${labels[effect]}」归档到小票箱`);
+    };
+
+    if (!cardEl) { finalize(); return; }
+
+    if (effect === 'tear') {
+      Sound.tear();
+      const stage = $('desktopStage');
+      ['top-half', 'bottom-half'].forEach((cls) => {
+        const clone = cardEl.cloneNode(true);
+        clone.classList.add('tear-clone', cls);
+        clone.style.left = cardEl.style.left;
+        clone.style.top = cardEl.style.top;
+        stage.appendChild(clone);
+        setTimeout(() => clone.remove(), 680);
+      });
+      cardEl.style.visibility = 'hidden';
+      setTimeout(finalize, 640);
+      return;
+    }
+
+    if (effect === 'crumple') Sound.crumple();
+    else if (effect === 'fold') Sound.fold();
+    else Sound.fade();
+
+    cardEl.classList.add(`effect-${effect}`);
+    setTimeout(finalize, effect === 'fade' ? 430 : 650);
+  }
+
+  /* ================= 自由小票全部完成 → 写入对应项目那一天 ================= */
+  function commitFreeformToCalendar(receiptId) {
+    const r = state.receipts.find((x) => x.id === receiptId && x.kind === 'freeform');
+    if (!r || r.syncedToCalendar) return;
+    r.syncedToCalendar = true;
+    const doneItems = r.items.filter((i) => i.done);
+    if (r.title.trim()) {
+      state.tasks.unshift({
+        id: nextTaskId++, projectId: r.projectId, title: r.title.trim(),
+        priority: 'none', dueDate: r.noteDate, isCompleted: true, fromReceipt: true,
+        subtasks: doneItems.map((it, idx) => ({ id: idx + 1, title: it.text, realCompleted: true })),
+      });
+    } else {
+      doneItems.forEach((it) => {
+        state.tasks.unshift({
+          id: nextTaskId++, projectId: r.projectId, title: it.text,
+          priority: 'none', dueDate: r.noteDate, isCompleted: true, fromReceipt: true, subtasks: [],
+        });
+      });
+    }
+    showToast(`已将完成项写入「${PROJECTS[r.projectId]?.name} · ${r.noteDate}」`);
+    renderCalendar();
+    archiveReceiptWithEffect(receiptId);
+  }
+
+  /* ================= 连续 60fps 阻尼弹簧物理引擎（吐纸 / 撕切 / 动量飘落） ================= */
+  function stepSpring(s, target, k, d, dt) {
+    const acc = (target - s.val) * k - s.vel * d;
+    s.vel += acc * dt;
+    s.val += s.vel * dt;
+    return s.val;
+  }
+
+  const printerAnim = {
+    phase: 'idle', // idle | feeding | ready | sweeping
+    rafId: 0,
+    lastTs: 0,
+    paperH: 220,
+    // 弹簧状态（实现真实纸张惯性、柔和垂荡与零折角过渡）
+    targetCut: 0,
+    targetPullY: 0,
+    targetPullX: 0,
+    blade: { val: 0, vel: 0 },
+    angle: { val: 0, vel: 0 },
+    sag:   { val: 0, vel: 0 },
+    curl:  { val: 0, vel: 0 },
+    // 自动扫刀状态
+    sweepStartTs: 0,
+    sweepFrom: 0,
+    sweepDur: 340,
+    lastGrainP: 0,
+  };
+
+  function resetPrinterChute() {
+    if (printerAnim.rafId) { cancelAnimationFrame(printerAnim.rafId); printerAnim.rafId = 0; }
+    printerAnim.phase = 'idle';
+    printerAnim.targetCut = 0;
+    printerAnim.targetPullY = 0;
+    printerAnim.targetPullX = 0;
+    printerAnim.blade = { val: 0, vel: 0 };
+    printerAnim.angle = { val: 0, vel: 0 };
+    printerAnim.sag   = { val: 0, vel: 0 };
+    printerAnim.curl  = { val: 0, vel: 0 };
+    printerAnim.lastGrainP = 0;
+    $('printerBody').classList.remove('printing');
+    $('printerLed').classList.remove('busy', 'ready-cut');
+    $('standbyLip').classList.remove('engaged');
+    $('cutterBar').classList.remove('ready');
+    $('cutterFill').style.width = '0%';
+    $('cutterKnob').style.transform = 'translate3d(0,0,0)';
+    $('feedStage').classList.remove('ready-pull');
+    const prev = $('feedPreview');
+    prev.classList.remove('can-pull');
+    prev.style.display = 'none';
+    prev.style.transform = '';
+    prev.style.filter = '';
+    prev.innerHTML = '';
+    $('printActionBtn').disabled = false;
+    $('printActionBtn').textContent = '🖨️ 打印出纸';
+  }
+
+  function renderCutVisuals() {
+    const p = Math.min(Math.max(printerAnim.blade.val, 0), 1);
+    const bar = $('cutterBar');
+    const travel = Math.max(bar.clientWidth - 40, 120);
+    $('cutterKnob').style.transform = `translate3d(${(p * travel).toFixed(2)}px, 0, 0)`;
+    $('cutterFill').style.width = `${(p * 100).toFixed(1)}%`;
+
+    const prev = $('feedPreview');
+    const seam = prev.querySelector('.cut-seam-line');
+    if (seam) {
+      seam.style.width = `${(p * 100).toFixed(1)}%`;
+      seam.style.opacity = p > 0.01 ? String(Math.min(1, p * 4)) : '0';
+    }
+    const sheen = prev.querySelector('.paper-curl-sheen');
+    if (sheen) {
+      sheen.style.opacity = String(Math.min(0.65, Math.abs(printerAnim.curl.val) * 0.065));
+    }
+
+    const shiftX = -p * 5 + printerAnim.targetPullX * 0.14;
+    const rotY = p * 6.5;
+    prev.style.transform =
+      `perspective(880px) translate3d(${shiftX.toFixed(2)}px, ${printerAnim.sag.val.toFixed(2)}px, 0) ` +
+      `rotateZ(${printerAnim.angle.val.toFixed(2)}deg) rotateX(${printerAnim.curl.val.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`;
+    const shY = 12 + p * 8 + Math.max(0, printerAnim.sag.val * 0.25);
+    const shBlur = 16 + p * 8;
+    prev.style.filter = `drop-shadow(0 ${shY.toFixed(1)}px ${shBlur.toFixed(1)}px rgba(15, 23, 42, ${(0.22 + p * 0.08).toFixed(2)}))`;
+  }
+
+  function startPaperPhysicsLoop() {
+    if (printerAnim.rafId) return;
+    printerAnim.lastTs = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(Math.max((now - printerAnim.lastTs) / 1000, 0.004), 0.032);
+      printerAnim.lastTs = now;
+
+      if (printerAnim.phase === 'sweeping') {
+        const u = Math.min((now - printerAnim.sweepStartTs) / printerAnim.sweepDur, 1);
+        // 全局 C∞ 连续曲线：刀锋柔和咬入 → 随着剩余纸纤维变窄自然顺畅加速切穿
+        const eased = u * (0.28 + 0.72 * u);
+        printerAnim.targetCut = Math.min(1, printerAnim.sweepFrom + (1 - printerAnim.sweepFrom) * eased);
+        printerAnim.targetPullY = 0;
+        printerAnim.targetPullX = 0;
+      }
+
+      const prevBlade = printerAnim.blade.val;
+      stepSpring(printerAnim.blade, printerAnim.targetCut, 320, 29, dt);
+      const bladeP = Math.min(Math.max(printerAnim.blade.val, 0), 1);
+
+      // 速度耦合的细腻撕纸声
+      if (bladeP - printerAnim.lastGrainP > 0.022) {
+        const spd = Math.abs(bladeP - prevBlade) / dt;
+        Sound.tearGrain(Math.min(spd * 0.55, 2.0), bladeP);
+        printerAnim.lastGrainP = bladeP;
+      }
+
+      // 轻质纸张挂角物理：切得越深，左侧自然向重力垂偏并在未断角轻轻晃荡
+      const targetAngle = -(bladeP * 10.5 + printerAnim.targetPullY * 0.075 - printerAnim.targetPullX * 0.11);
+      const targetSag = bladeP * 14 + printerAnim.targetPullY * 0.34;
+      const targetCurl = bladeP * 6.2 + printerAnim.targetPullY * 0.045;
+
+      stepSpring(printerAnim.angle, targetAngle, 118, 10.5, dt);
+      stepSpring(printerAnim.sag,   targetSag,   142, 12.8, dt);
+      stepSpring(printerAnim.curl,  targetCurl,  150, 14.0, dt);
+
+      renderCutVisuals();
+
+      // 切穿临界：直接把当前实时位移/角度/速度无缝移交给自由飘落物理
+      if (printerAnim.phase === 'sweeping' && bladeP >= 0.975) {
+        printerAnim.rafId = 0;
+        completeTearWithPhysicsFlight();
+        return;
+      }
+
+      const settled =
+        printerAnim.phase === 'ready' &&
+        Math.abs(printerAnim.blade.val - printerAnim.targetCut) < 0.001 &&
+        Math.abs(printerAnim.blade.vel) < 0.005 &&
+        Math.abs(printerAnim.angle.val - targetAngle) < 0.04 &&
+        Math.abs(printerAnim.angle.vel) < 0.08 &&
+        Math.abs(printerAnim.sag.val - targetSag) < 0.05 &&
+        Math.abs(printerAnim.sag.vel) < 0.1;
+
+      if (settled) {
+        printerAnim.rafId = 0;
+      } else {
+        printerAnim.rafId = requestAnimationFrame(tick);
+      }
+    };
+    printerAnim.rafId = requestAnimationFrame(tick);
+  }
+
+  function runAutoSweepCut(fromP = 0, durationMs = 340) {
+    if (!state.pendingDraft || printerAnim.phase === 'sweeping' || printerAnim.phase === 'feeding') return;
+    printerAnim.phase = 'sweeping';
+    printerAnim.sweepFrom = Math.max(fromP, printerAnim.blade.val);
+    printerAnim.sweepDur = Math.max(95, durationMs);
+    printerAnim.sweepStartTs = performance.now();
+    startPaperPhysicsLoop();
+  }
+
+  function enforceDesktopCap() {
+    const desk = state.receipts.filter((r) => r.status === 'desktop');
+    if (desk.length < MAX_DESKTOP_RECEIPTS) return;
+    const victim = desk.find((r) => !r.pinned) || desk[0];
+    if (victim) {
+      victim.status = 'stacked';
+      showToast(`同屏达到 ${MAX_DESKTOP_RECEIPTS} 张上限，已将「${victim.title || '最早小票'}」自动收进小票叠`);
+    }
+  }
+
+  function triggerPrintFeed() {
+    if (printerAnim.phase === 'feeding' || printerAnim.phase === 'sweeping') return;
+    let draft = null;
+    if (state.printerMode === 'freeform') {
+      const lines = $('ffBody').value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      if (!lines.length) { showToast('请先输入至少一行小票内容'); return; }
+      draft = {
+        id: nextReceiptId++, kind: 'freeform',
+        projectId: Number($('ffProject').value) || 1,
+        noteDate: $('ffDate').value || TODAY,
+        title: $('ffTitle').value.trim(),
+        listStyle: $('ffListStyle').value,
+        items: lines.map((text, i) => ({ id: `it_${Date.now()}_${i}`, text, done: false })),
+        syncedToCalendar: false,
+      };
+    } else {
+      const src = $('lkSource').value;
+      const taskIds = src === 'single'
+        ? [Number($('lkSingleTask').value)].filter(Boolean)
+        : [...document.querySelectorAll('.lk-task-chk:checked')].map((el) => Number(el.value));
+      if (!taskIds.length) { showToast('请至少勾选 1 条日历任务'); return; }
+      const firstTask = state.tasks.find((t) => t.id === taskIds[0]);
+      draft = {
+        id: nextReceiptId++, kind: 'linked',
+        projectId: firstTask?.projectId || 1, noteDate: TODAY,
+        title: src === 'single' ? (firstTask?.title || '专攻小票') : '今日行动小票',
+        linkedTaskIds: taskIds,
+        includeCheckins: $('lkIncCheckins').checked,
+        checkinIds: $('lkIncCheckins').checked ? state.checkins.map((c) => c.id) : [],
+        includeDailyNote: $('lkIncNote').checked,
+      };
+    }
+    Object.assign(draft, {
+      status: 'desktop', pinned: false, createdAt: nowTimeStr(),
+      paper: state.prefs.paper, tape: state.prefs.tape,
+      stylePreset: state.prefs.stylePreset,
+      font: state.prefs.font, width: state.prefs.width,
+      showTimestamp: $('showTimeChk').checked, showBarcode: $('showBarcodeChk').checked,
+      z: ++topZ,
+    });
+
+    resetPrinterChute();
+    state.pendingDraft = draft;
+    printerAnim.phase = 'feeding';
+
+    const p = PAPER_COLORS[draft.paper] || PAPER_COLORS.white;
+    const prev = $('feedPreview');
+    prev.style.display = 'block';
+    prev.innerHTML = `
+      <div class="chute-paper-shadow"></div>
+      <div class="paper-curl-sheen"></div>
+      <div class="cut-seam-line"></div>
+      <div class="receipt-card style-${draft.stylePreset || 'classic'} width-${draft.width} font-${draft.font} size-md"
+        style="position:static;filter:none;--paper-bg:${p.bg};--paper-ink:${p.ink};--paper-rule:${p.rule};">
+        ${buildPaperInnerHtml(draft, true)}
+      </div>`;
+
+    const paperH = Math.max(prev.scrollHeight, 160);
+    printerAnim.paperH = paperH;
+    prev.style.transform = `perspective(920px) translate3d(0, -${paperH + 8}px, 0) rotateX(10deg)`;
+
+    $('printActionBtn').disabled = true;
+    $('printActionBtn').textContent = '热敏走纸中…';
+    $('standbyLip').classList.add('engaged');
+    $('printerBody').classList.add('printing');
+    $('printerLed').classList.add('busy');
+    Sound.clutch();
+
+    const warmupMs = 85;
+    const feedMs = Math.min(1260, Math.max(760, paperH * 2.85));
+    const pulses = Math.max(7, Math.round(paperH / 26));
+    let lastPulse = -1;
+    const t0 = performance.now();
+    const sheenEl = prev.querySelector('.paper-curl-sheen');
+
+    const animateFeed = (now) => {
+      const elapsed = now - t0;
+      if (elapsed < warmupMs) {
+        printerAnim.rafId = requestAnimationFrame(animateFeed);
+        return;
+      }
+      const u = Math.min((elapsed - warmupMs) / feedMs, 1);
+      // C1 连续丝滑梯形速度曲线（柔和启转 → 温润匀速滑出 → 丝滑减速），绝不卡顿停死
+      const rawArea = u < 0.14
+        ? (u * u) / (2 * 0.14)
+        : u < 0.84
+          ? 0.07 + (u - 0.14)
+          : 0.77 + (u - 0.84) - Math.pow(u - 0.84, 2) / (2 * 0.16);
+      const eased = Math.min(1, rawArea / 0.85);
+
+      // 极轻柔滚轮韵律微波动（始终向前流动）+ 3D 热敏纸自然卷曲回平 + 轻纸微摆
+      const bell = Math.sin(u * Math.PI);
+      const ripple = Math.sin(eased * pulses * Math.PI * 2) * 0.85 * bell;
+      const y = -(1 - eased) * (paperH + 4) + ripple;
+      const curlX = (1 - eased) * 8.5 + bell * 3.4;
+      const swayZ = Math.sin(u * Math.PI * 2.6) * 0.65 * bell;
+
+      prev.style.transform =
+        `perspective(920px) translate3d(0, ${y.toFixed(2)}px, 0) rotateX(${curlX.toFixed(2)}deg) rotateZ(${swayZ.toFixed(2)}deg)`;
+      prev.style.filter =
+        `drop-shadow(0 ${(4 + eased * 8).toFixed(1)}px ${(7 + eased * 9).toFixed(1)}px rgba(15, 23, 42, ${(0.12 + eased * 0.10).toFixed(2)}))`;
+      if (sheenEl) sheenEl.style.opacity = (bell * 0.78).toFixed(2);
+
+      const curPulse = Math.floor(eased * pulses);
+      if (curPulse > lastPulse && curPulse < pulses) {
+        lastPulse = curPulse;
+        Sound.stepPulse(curPulse);
+      }
+
+      if (u < 1) {
+        printerAnim.rafId = requestAnimationFrame(animateFeed);
+      } else {
+        // 零缝隙把走纸尾速直接注入弹簧，呈现纸张惯性轻坠与轻柔空气回摆
+        printerAnim.rafId = 0;
+        printerAnim.phase = 'ready';
+        $('printerBody').classList.remove('printing');
+        $('printerLed').classList.remove('busy');
+        $('printerLed').classList.add('ready-cut');
+        $('printActionBtn').disabled = false;
+        $('printActionBtn').textContent = '🖨️ 重新打印';
+        $('feedStage').classList.add('ready-pull');
+        prev.classList.add('can-pull');
+        $('cutterBar').classList.add('ready');
+
+        printerAnim.sag.val = 0;
+        printerAnim.sag.vel = 62;
+        printerAnim.angle.val = swayZ;
+        printerAnim.angle.vel = -22;
+        printerAnim.curl.val = 2.0;
+        printerAnim.curl.vel = -8;
+        startPaperPhysicsLoop();
+      }
+    };
+    printerAnim.rafId = requestAnimationFrame(animateFeed);
+  }
+
+  function completeTearWithPhysicsFlight() {
+    if (!state.pendingDraft) return;
+    const draft = state.pendingDraft;
+    const prev = $('feedPreview');
+    const stageRect = $('desktopStage').getBoundingClientRect();
+    const startRect = prev.getBoundingClientRect();
+    const startX = startRect.left - stageRect.left;
+    const startY = startRect.top - stageRect.top;
+
+    // 完整保留撕断瞬间的真实姿态与下坠初速度（消除一切速度折角）
+    const releaseAngle = printerAnim.angle.val;
+    const releaseAngleVel = Math.min(Math.max(printerAnim.angle.vel, -140), 40);
+    const releaseCurl = Math.max(printerAnim.curl.val, 4.5);
+    const releaseVy = Math.min(Math.max(printerAnim.sag.vel * 1.8 + 150, 120), 280);
+    const releaseVx = -55;
+
+    Sound.tear();
+    enforceDesktopCap();
+
+    const pWin = $('printerWin');
+    const deskCount = state.receipts.filter((r) => r.status === 'desktop').length;
+    const widthPx = draft.width === 'narrow' ? 236 : draft.width === 'wide' ? 318 : 276;
+    const targetX = Math.min(
+      Math.max((pWin.offsetLeft || 20) + 356 + (deskCount % 3) * 34, 358),
+      Math.max(stageRect.width - widthPx - 24, 360)
+    );
+    const targetY = Math.min(54 + (deskCount % 4) * 38, Math.max(stageRect.height - 270, 56));
+    draft.x = Math.round(targetX);
+    draft.y = Math.round(targetY);
+    draft.z = ++topZ;
+
+    state.receipts.unshift(draft);
+    state.pendingDraft = null;
+    resetPrinterChute();
+    if (state.printerMode === 'freeform') { $('ffTitle').value = ''; $('ffBody').value = ''; }
+
+    renderAll();
+
+    // 同一物理弹簧驱动：先顺着撕断动量微坠脱开锯齿 → 轻盈空气弧线飘到桌面落点 → 柔顺贴合 + 贴胶带
+    const cardEl = document.querySelector(`.receipt-card[data-receipt-id="${draft.id}"]`);
+    if (cardEl) {
+      const tapeEl = cardEl.querySelector('.tape');
+      if (tapeEl) tapeEl.style.opacity = '0';
+      cardEl.classList.add('flying-in');
+
+      const fx = { val: startX - draft.x, vel: releaseVx };
+      const fy = { val: startY - draft.y, vel: releaseVy };
+      const fr = { val: releaseAngle,     vel: releaseAngleVel };
+      const fc = { val: releaseCurl,      vel: 12 };
+      const fs = { val: 1.0,              vel: 0.34 }; // 中段空气微抬升，落桌回落 1.0
+      const flyStartT = performance.now();
+      let lastT = flyStartT;
+      let landed = false;
+
+      const flyTick = (now) => {
+        const dt = Math.min(Math.max((now - lastT) / 1000, 0.004), 0.032);
+        lastT = now;
+
+        stepSpring(fx, 0, 92,  18.5, dt);
+        stepSpring(fy, 0, 96,  19.0, dt);
+        stepSpring(fr, 0, 88,  16.5, dt);
+        stepSpring(fc, 0, 110, 18.0, dt);
+        stepSpring(fs, 1, 130, 20.0, dt);
+
+        const dist = Math.hypot(fx.val, fy.val);
+        const lift = Math.min(1, dist / 240);
+        cardEl.style.transform =
+          `perspective(920px) translate3d(${fx.val.toFixed(2)}px, ${fy.val.toFixed(2)}px, 0) ` +
+          `rotateZ(${fr.val.toFixed(2)}deg) rotateX(${fc.val.toFixed(2)}deg) scale(${fs.val.toFixed(4)})`;
+        cardEl.style.filter =
+          `drop-shadow(0 ${(14 + lift * 16).toFixed(1)}px ${(20 + lift * 16).toFixed(1)}px rgba(15, 23, 42, ${(0.22 + lift * 0.12).toFixed(2)}))`;
+
+        const timedOut = (now - flyStartT) > 1350;
+        if (!landed && (timedOut || (dist < 4.0 && Math.hypot(fx.vel, fy.vel) < 32))) {
+          landed = true;
+          Sound.land();
+          if (tapeEl) {
+            tapeEl.style.opacity = '';
+            cardEl.classList.add('tape-pop');
+            setTimeout(() => cardEl.classList.remove('tape-pop'), 360);
+          }
+        }
+
+        if (timedOut || (dist < 0.45 && Math.hypot(fx.vel, fy.vel) < 6 && Math.abs(fr.val) < 0.12)) {
+          cardEl.classList.remove('flying-in');
+          cardEl.style.transform = '';
+          cardEl.style.filter = '';
+          return;
+        }
+        requestAnimationFrame(flyTick);
+      };
+      requestAnimationFrame(flyTick);
+    }
+
+    if (!state.prefs.printerPinned) {
+      setTimeout(() => {
+        if (!state.pendingDraft && !state.prefs.printerPinned) {
+          state.printerOpen = false;
+          $('printerWin').classList.add('hidden-win');
+        }
+      }, 320);
+    }
+    showToast('撕票完成！已轻盈落定到桌面，可自由拖动与置顶');
+  }
+
+  /* ================= 统一渲染 ================= */
+  function renderAll() {
+    applySkinAndTheme();
+    renderCalendar();
+    renderLinkedPicker();
+    renderDesktopReceipts();
+    renderStack();
+    renderBoxModal();
+    $('printerWin').classList.toggle('hidden-win', !state.printerOpen);
+  }
+
+  /* ================= 事件绑定 ================= */
+  $('skinSelect').addEventListener('change', (e) => { state.skin = e.target.value; renderAll(); });
+  $('darkToggle').addEventListener('click', () => { state.dark = !state.dark; renderAll(); });
+  $('effectSelect').addEventListener('change', (e) => { state.prefs.archiveEffect = e.target.value; });
+  $('soundToggle').addEventListener('click', () => {
+    state.prefs.soundEnabled = !state.prefs.soundEnabled;
+    $('soundToggle').textContent = state.prefs.soundEnabled ? '🔊 音效开' : '🔇 静音';
+    $('soundToggle').classList.toggle('active-pill', state.prefs.soundEnabled);
+    if (state.prefs.soundEnabled) Sound.tick();
+  });
+  $('printerPinToggle').addEventListener('click', () => {
+    state.prefs.printerPinned = !state.prefs.printerPinned;
+    $('printerPinToggle').textContent = `📌 打印机常驻: ${state.prefs.printerPinned ? '开' : '关'}`;
+    $('printerPinToggle').classList.toggle('active-pill', state.prefs.printerPinned);
+    if (state.prefs.printerPinned) { state.printerOpen = true; $('printerWin').classList.remove('hidden-win'); }
+  });
+  const togglePrinter = () => { state.printerOpen = !state.printerOpen; $('printerWin').classList.toggle('hidden-win', !state.printerOpen); };
+  $('printerToggle').addEventListener('click', togglePrinter);
+  $('closePrinterBtn').addEventListener('click', () => {
+    if (state.prefs.printerPinned) { showToast('打印机已设为常驻桌面，可先关闭顶部「打印机常驻」'); return; }
+    state.printerOpen = false; $('printerWin').classList.add('hidden-win');
+  });
+  $('followSkinBtn').addEventListener('click', () => {
+    state.prefs.followSkin = !state.prefs.followSkin;
+    showToast(state.prefs.followSkin ? '已开启：机身与纸色默认跟随当前皮肤' : '已切换为独立自定义外观');
+    renderAll();
+  });
+
+  // 全局快捷键 Alt+R
+  window.addEventListener('keydown', (e) => {
+    if (e.altKey && e.key.toLowerCase() === 'r') { e.preventDefault(); togglePrinter(); }
+  });
+
+  // 打印机 Tab 与样式选择器
+  document.querySelectorAll('.printer-tab').forEach((btn) => btn.addEventListener('click', () => {
+    state.printerMode = btn.dataset.mode;
+    document.querySelectorAll('.printer-tab').forEach((b) => b.classList.toggle('active', b === btn));
+    $('modeFreeform').style.display = state.printerMode === 'freeform' ? 'flex' : 'none';
+    $('modeLinked').style.display = state.printerMode === 'linked' ? 'flex' : 'none';
+  }));
+  $('lkSource').addEventListener('change', renderLinkedPicker);
+  $('housingSwatches').addEventListener('click', (e) => {
+    const k = e.target.dataset.housing; if (!k) return;
+    state.prefs.followSkin = false; state.prefs.housing = k; applySkinAndTheme();
+  });
+  $('paperSwatches').addEventListener('click', (e) => {
+    const k = e.target.dataset.paper; if (!k) return;
+    state.prefs.followSkin = false; state.prefs.paper = k; applySkinAndTheme();
+  });
+  $('stylePresetSelect').addEventListener('change', (e) => {
+    state.prefs.followSkin = false;
+    state.prefs.stylePreset = e.target.value;
+    showToast(`已切换打印版式：${STYLE_PRESETS[e.target.value]?.label}`);
+  });
+  $('tapeSelect').addEventListener('change', (e) => { state.prefs.tape = e.target.value; });
+  $('fontSelect').addEventListener('change', (e) => { state.prefs.font = e.target.value; });
+  $('widthSelect').addEventListener('change', (e) => { state.prefs.width = e.target.value; });
+  $('printActionBtn').addEventListener('click', triggerPrintFeed);
+
+  // Ctrl+Enter 快捷出纸
+  $('ffBody').addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); triggerPrintFeed(); }
+  });
+
+  // 切纸手势 1 & 2：金属滑刀弹簧跟手切纸 + 单击自然加速扫刀
+  (() => {
+    const bar = $('cutterBar');
+    let sliding = false, startX = 0, moved = false;
+    bar.addEventListener('pointerdown', (e) => {
+      if (!state.pendingDraft || printerAnim.phase !== 'ready') return;
+      sliding = true; moved = false; startX = e.clientX;
+      bar.setPointerCapture(e.pointerId);
+    });
+    bar.addEventListener('pointermove', (e) => {
+      if (!sliding || printerAnim.phase !== 'ready') return;
+      const rect = bar.getBoundingClientRect();
+      const ratio = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1);
+      if (Math.abs(e.clientX - startX) > 6) moved = true;
+      if (ratio > printerAnim.targetCut) {
+        printerAnim.targetCut = ratio;
+        startPaperPhysicsLoop();
+      }
+      if (printerAnim.targetCut >= 0.72) {
+        sliding = false;
+        runAutoSweepCut(printerAnim.blade.val, 145);
+      }
+    });
+    bar.addEventListener('pointerup', () => {
+      if (!sliding) return;
+      sliding = false;
+      if (!moved) {
+        runAutoSweepCut(printerAnim.blade.val, 350);
+      } else if (printerAnim.targetCut >= 0.52) {
+        runAutoSweepCut(printerAnim.blade.val, 180);
+      }
+    });
+    bar.addEventListener('pointercancel', () => { sliding = false; });
+  })();
+
+  // 切纸手势 3：抓纸下拉撕断（弹簧张力垂荡 + 轻拉松手自然回摆）
+  (() => {
+    const prev = $('feedPreview');
+    let pulling = false, startY = 0, startX = 0;
+    prev.addEventListener('pointerdown', (e) => {
+      if (!state.pendingDraft || printerAnim.phase !== 'ready') return;
+      pulling = true; startY = e.clientY; startX = e.clientX;
+      prev.setPointerCapture(e.pointerId);
+    });
+    prev.addEventListener('pointermove', (e) => {
+      if (!pulling || printerAnim.phase !== 'ready') return;
+      const dy = Math.max(0, e.clientY - startY);
+      const dx = e.clientX - startX;
+      const pullMetric = dy + Math.abs(dx) * 0.42;
+      const p = Math.min(Math.max((pullMetric - 8) / 72, printerAnim.targetCut), 1);
+      printerAnim.targetCut = p;
+      printerAnim.targetPullY = Math.min(dy, 85);
+      printerAnim.targetPullX = Math.min(Math.max(dx, -26), 26);
+      startPaperPhysicsLoop();
+      if (p >= 0.74) {
+        pulling = false;
+        runAutoSweepCut(printerAnim.blade.val, 130);
+      }
+    });
+    const releasePull = () => {
+      if (!pulling) return;
+      pulling = false;
+      printerAnim.targetPullY = 0;
+      printerAnim.targetPullX = 0;
+      if (printerAnim.targetCut >= 0.50) {
+        runAutoSweepCut(printerAnim.blade.val, 175);
+      } else {
+        // 轻拉松手：释放手部张力，半切的小票在剩余未断纸角上真实轻轻晃荡回稳
+        startPaperPhysicsLoop();
+      }
+    };
+    prev.addEventListener('pointerup', releasePull);
+    prev.addEventListener('pointercancel', releasePull);
+  })();
+
+  // 左侧日历面板交互
+  $('calProjectFilter').addEventListener('change', (e) => { state.calProjectFilter = e.target.value; renderCalendar(); });
+  $('calDailyNote').addEventListener('input', (e) => { state.dailyNote = e.target.value; renderDesktopReceipts(); });
+  $('quickPrintTodayBtn').addEventListener('click', () => {
+    state.printerOpen = true;
+    state.printerMode = 'linked';
+    document.querySelectorAll('.printer-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === 'linked'));
+    $('modeFreeform').style.display = 'none';
+    $('modeLinked').style.display = 'flex';
+    $('lkSource').value = 'today';
+    renderAll();
+    showToast('已载入今日待办到打印机，点「打印出纸」即可撕票');
+  });
+  const addCalTask = () => {
+    const v = $('quickAddTaskInput').value.trim();
+    if (!v) return;
+    const pid = state.calProjectFilter === 'all' ? 2 : Number(state.calProjectFilter);
+    state.tasks.push({ id: nextTaskId++, projectId: pid, title: v, priority: 'none', dueDate: TODAY, isCompleted: false, fromReceipt: false, subtasks: [] });
+    $('quickAddTaskInput').value = '';
+    Sound.tick();
+    renderAll();
+    showToast('已新增今日任务：桌面今日小票已亮起「+新增」角标');
+  };
+  $('quickAddTaskBtn').addEventListener('click', addCalTask);
+  $('quickAddTaskInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') addCalTask(); });
+  $('calTaskList').addEventListener('click', (e) => {
+    const subEl = e.target.closest('[data-cal-sub]');
+    if (subEl) { const [tid, sid] = subEl.dataset.calSub.split(':').map(Number); toggleSubtaskComplete(tid, sid); return; }
+    const taskEl = e.target.closest('[data-cal-task]');
+    if (taskEl) toggleTaskComplete(Number(taskEl.dataset.calTask));
+  });
+  $('calCheckinList').addEventListener('click', (e) => {
+    const el = e.target.closest('[data-cal-checkin]');
+    if (el) toggleCheckin(Number(el.dataset.calCheckin));
+  });
+
+  // 桌面小票层事件委托（勾选/编辑/置顶/叠放/归档/拉取新增/拖拽）
+  $('receiptLayer').addEventListener('click', (e) => {
+    const t = e.target;
+    if (t.dataset.lkTask) { toggleTaskComplete(Number(t.dataset.lkTask)); return; }
+    if (t.dataset.lkSub) { const [tid, sid] = t.dataset.lkSub.split(':').map(Number); toggleSubtaskComplete(tid, sid); return; }
+    if (t.dataset.lkCheckin) { toggleCheckin(Number(t.dataset.lkCheckin)); return; }
+    if (t.dataset.ffToggle) {
+      const [rid, iid] = t.dataset.ffToggle.split(':');
+      const r = state.receipts.find((x) => x.id === Number(rid));
+      const it = r?.items.find((x) => x.id === iid);
+      if (it) { it.done = !it.done; Sound.tick(); renderAll(); }
+      return;
+    }
+    if (t.dataset.cycleStyle) {
+      const r = state.receipts.find((x) => x.id === Number(t.dataset.cycleStyle));
+      if (r) {
+        const curIdx = STYLE_ORDER.indexOf(r.stylePreset || 'classic');
+        r.stylePreset = STYLE_ORDER[(curIdx + 1) % STYLE_ORDER.length];
+        Sound.tick();
+        renderAll();
+        showToast(`版式已切换为「${STYLE_PRESETS[r.stylePreset].label}」`);
+      }
+      return;
+    }
+    if (t.dataset.pin) {
+      const r = state.receipts.find((x) => x.id === Number(t.dataset.pin));
+      if (r) { r.pinned = !r.pinned; r.z = ++topZ; renderDesktopReceipts(); showToast(r.pinned ? '已单张置顶' : '已取消置顶'); }
+      return;
+    }
+    if (t.dataset.stack) {
+      const r = state.receipts.find((x) => x.id === Number(t.dataset.stack));
+      if (r) { r.status = 'stacked'; Sound.fold(); renderAll(); showToast('已收进右下角小票叠'); }
+      return;
+    }
+    if (t.dataset.archive) { archiveReceiptWithEffect(Number(t.dataset.archive)); return; }
+    if (t.dataset.commitCal) { commitFreeformToCalendar(Number(t.dataset.commitCal)); return; }
+    if (t.dataset.syncNew) {
+      const r = state.receipts.find((x) => x.id === Number(t.dataset.syncNew));
+      const miss = r ? getMissingTodayTasks(r) : [];
+      if (r && miss.length) {
+        miss.forEach((m) => r.linkedTaskIds.push(m.id));
+        Sound.feed(); renderAll(); showToast(`已追加入票 ${miss.length} 条今日新增任务`);
+      }
+      return;
+    }
+    if (t.dataset.del) {
+      const id = Number(t.dataset.del);
+      const r = state.receipts.find((x) => x.id === id);
+      state.receipts = state.receipts.filter((x) => x.id !== id);
+      renderAll();
+      showToast(r?.kind === 'linked' ? '已删除桌面小票（日历原任务不受任何影响）' : '已删除小票');
+    }
+  });
+  $('receiptLayer').addEventListener('dblclick', (e) => {
+    const t = e.target;
+    if (t.dataset.ffEdit) {
+      const [rid, iid] = t.dataset.ffEdit.split(':');
+      const r = state.receipts.find((x) => x.id === Number(rid));
+      const it = r?.items.find((x) => x.id === iid);
+      if (!it) return;
+      const next = window.prompt('编辑条目内容：', it.text);
+      if (next !== null && next.trim()) { it.text = next.trim(); renderAll(); }
+    } else if (t.dataset.ffTitle) {
+      const r = state.receipts.find((x) => x.id === Number(t.dataset.ffTitle));
+      if (!r) return;
+      const next = window.prompt('编辑小票标题：', r.title);
+      if (next !== null) { r.title = next.trim(); renderAll(); }
+    }
+  });
+  $('receiptLayer').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.dataset.ffAdd) {
+      const val = e.target.value.trim(); if (!val) return;
+      const r = state.receipts.find((x) => x.id === Number(e.target.dataset.ffAdd));
+      if (r) { r.items.push({ id: `it_${Date.now()}`, text: val, done: false }); Sound.tick(); renderAll(); }
+    }
+  });
+
+  // 拖拽独立小票 & 迷你打印机
+  (() => {
+    let drag = null;
+    $('desktopStage').addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button, input, select, textarea, .r-item-box')) return;
+      const rHandle = e.target.closest('[data-drag-receipt]');
+      if (rHandle) {
+        const id = Number(rHandle.dataset.dragReceipt);
+        const r = state.receipts.find((x) => x.id === id);
+        const el = rHandle.closest('.receipt-card');
+        if (!r || !el) return;
+        r.z = ++topZ; el.style.zIndex = String(r.z);
+        drag = { type: 'receipt', r, el, ox: e.clientX - r.x, oy: e.clientY - r.y };
+        el.setPointerCapture(e.pointerId);
+        return;
+      }
+      const pHandle = e.target.closest('#printerDragHandle');
+      if (pHandle) {
+        const el = $('printerWin');
+        drag = { type: 'printer', el, ox: e.clientX - el.offsetLeft, oy: e.clientY - el.offsetTop };
+        el.setPointerCapture(e.pointerId);
+      }
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const rect = $('desktopStage').getBoundingClientRect();
+      const nx = Math.min(Math.max(e.clientX - drag.ox, 8), Math.max(rect.width - 140, 20));
+      const ny = Math.min(Math.max(e.clientY - drag.oy, 8), Math.max(rect.height - 90, 20));
+      drag.el.style.left = `${nx}px`; drag.el.style.top = `${ny}px`;
+      if (drag.type === 'receipt') { drag.r.x = nx; drag.r.y = ny; }
+    });
+    window.addEventListener('pointerup', () => { drag = null; });
+  })();
+
+  // 小票叠交互
+  $('stackTray').addEventListener('click', (e) => {
+    if (e.target.id === 'gatherAllBtn') {
+      state.receipts.forEach((r) => { if (r.status === 'desktop') r.status = 'stacked'; });
+      Sound.fold(); renderAll(); showToast('已将全部桌面小票收拢进小票叠');
+      return;
+    }
+    state.stackOpen = !state.stackOpen; renderStack();
+  });
+  $('stackFan').addEventListener('click', (e) => {
+    if (e.target.id === 'scatterAllBtn') {
+      state.receipts.filter((r) => r.status === 'stacked').forEach((r, idx) => {
+        if (state.receipts.filter((x) => x.status === 'desktop').length < MAX_DESKTOP_RECEIPTS) {
+          r.status = 'desktop'; r.x = 390 + (idx % 3) * 120; r.y = 70 + idx * 36; r.z = ++topZ;
+        }
+      });
+      state.stackOpen = false; renderAll(); showToast('已展开小票叠到桌面');
+      return;
+    }
+    if (e.target.dataset.unstack) {
+      enforceDesktopCap();
+      const r = state.receipts.find((x) => x.id === Number(e.target.dataset.unstack));
+      if (r) { r.status = 'desktop'; r.z = ++topZ; renderAll(); showToast(`已抽出「${r.title || '小票'}」到桌面`); }
+    }
+  });
+
+  // 宽幅小票箱交互
+  $('openBoxBtn').addEventListener('click', () => { $('boxModal').classList.add('open'); renderBoxModal(); });
+  $('closeBoxBtn').addEventListener('click', () => $('boxModal').classList.remove('open'));
+  $('boxModal').addEventListener('click', (e) => { if (e.target === $('boxModal')) $('boxModal').classList.remove('open'); });
+  document.querySelectorAll('.box-tab').forEach((b) => b.addEventListener('click', () => {
+    state.boxStatusFilter = b.dataset.status;
+    document.querySelectorAll('.box-tab').forEach((x) => x.classList.toggle('active-pill', x === b));
+    renderBoxModal();
+  }));
+  $('boxKindFilter').addEventListener('change', (e) => { state.boxKindFilter = e.target.value; renderBoxModal(); });
+  $('boxSearchInput').addEventListener('input', (e) => { state.boxSearch = e.target.value; renderBoxModal(); });
+  $('boxGrid').addEventListener('click', (e) => {
+    const t = e.target;
+    if (t.dataset.repin) {
+      enforceDesktopCap();
+      const r = state.receipts.find((x) => x.id === Number(t.dataset.repin));
+      if (r) { r.status = 'desktop'; r.z = ++topZ; $('boxModal').classList.remove('open'); renderAll(); showToast('已重新贴回桌面'); }
+    } else if (t.dataset.exportPng) {
+      exportReceiptPng(Number(t.dataset.exportPng));
+    } else if (t.dataset.boxDel) {
+      const id = Number(t.dataset.boxDel);
+      state.receipts = state.receipts.filter((x) => x.id !== id);
+      renderAll(); showToast('已彻底删除该小票（日历任务不受影响）');
+    }
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

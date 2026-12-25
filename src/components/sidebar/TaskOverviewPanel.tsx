@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
-import { Plus, Pencil, Trash2, Check, X, RotateCcw, Clock, Archive, Download } from 'lucide-react'
+import { Plus, Pencil, Trash2, Check, X, RotateCcw, Clock, Archive, Download, Printer } from 'lucide-react'
+import { receiptsApi } from '@/api'
 import { RecycleBinDialog } from '@/components/tasks/RecycleBinDialog'
 import { Button } from '@/components/ui/button'
 import { TaskCreateDialog } from '@/components/tasks/TaskCreateDialog'
@@ -376,6 +377,14 @@ export function TaskOverviewPanel({ selectedDate }: { selectedDate: string | nul
           </span>
         </div>
         <div className="flex items-center gap-1">
+        <button
+          onClick={() => void receiptsApi.showPrinter({ mode: 'linked', sourceType: 'today' })}
+          className="surface-action h-7 w-7 flex items-center justify-center rounded-full transition-colors"
+          aria-label="打印热敏小票"
+          title="打印热敏小票（Alt+R）"
+        >
+          <Printer className="h-3.5 w-3.5" />
+        </button>
         <button
           onClick={() => setShowExport(true)}
           className="surface-action h-7 w-7 flex items-center justify-center rounded-full transition-colors"

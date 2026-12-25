@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Pin, PinOff, Minus, GripHorizontal, ExternalLink, SlidersHorizontal, Plus, X } from 'lucide-react'
+import { Pin, PinOff, Minus, GripHorizontal, ExternalLink, SlidersHorizontal, Plus, X, Printer } from 'lucide-react'
 import { Slider } from '@/components/ui/slider'
 import { DateTimeInput } from '@/components/DateTimeInput'
 import { systemApi } from '@/api'
@@ -8,7 +8,7 @@ import { WidgetCheckinRow } from './WidgetCheckinRow'
 import { toDateString, checkinActiveOn } from '@/lib/utils'
 import { resolveDraftDate, watchLocalDay } from '@/lib/local-day'
 import { isTauri } from '@/lib/db'
-import { tasksApi, checkinsApi } from '@/api'
+import { tasksApi, checkinsApi, receiptsApi } from '@/api'
 import { IPC } from '@shared/ipc-channels'
 import { PRIORITY_CONFIG } from '@shared/constants'
 import { fireSmallConfetti } from '@/lib/confetti'
@@ -402,6 +402,13 @@ export function WidgetShell() {
           className="flex items-center gap-0.5"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
         >
+          <button
+            onClick={() => void receiptsApi.showPrinter({ mode: 'linked', sourceType: 'today', date: today })}
+            className="surface-action h-6 w-6 flex items-center justify-center rounded-full transition-colors"
+            title="把今日待办打印成桌面小票"
+          >
+            <Printer className="h-3.5 w-3.5" />
+          </button>
           <button
             onClick={() => setShowOpacitySlider(!showOpacitySlider)}
             aria-expanded={showOpacitySlider}

@@ -145,6 +145,45 @@
 | definitionId | INTEGER NOT NULL UNIQUE REFERENCES achievement_definitions(id) ON DELETE CASCADE | 成就定义 |
 | earnedAt | TEXT NOT NULL | 解锁时间 |
 
+## receipt_notes — 桌面热敏小票（v5 新增）
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| id | INTEGER PK AUTOINCREMENT | 主键 |
+| kind | TEXT NOT NULL | `freeform`（自由小票）/ `linked`（日历联动小票） |
+| projectId | INTEGER NOT NULL DEFAULT 1 | 归属项目（创建时绑定当前/默认项目） |
+| noteDate | TEXT NOT NULL | 绑定日期 `YYYY-MM-DD` |
+| title | TEXT NOT NULL DEFAULT '' | 标题，可空 |
+| listStyle | TEXT NOT NULL DEFAULT 'checklist' | 自由小票排版：`checklist`/`bullet`/`dash`/`numbered`/`plain` |
+| itemsJson | TEXT NOT NULL DEFAULT '[]' | 自由小票条目数组 JSON |
+| linkedMetaJson | TEXT | 联动小票来源与布尔打卡/每日备注附带选项 JSON |
+| status | TEXT NOT NULL DEFAULT 'desktop' | `desktop`（桌面独立窗）/ `stacked`（小票叠）/ `archived`（归档箱） |
+| stackOrder | INTEGER NOT NULL DEFAULT 0 | 小票叠排序 |
+| alwaysOnTop | INTEGER NOT NULL DEFAULT 0 | 单张置顶 0/1 |
+| posX / posY | INTEGER | 桌面窗口物理坐标（重启自动恢复） |
+| stylePreset | TEXT | 票面版式：`classic` / `retro-pos` / `craft-letterpress` |
+| paperColor / tapeStyle / paperWidth / fontFamily / fontSize | TEXT | 单张小票外观覆写（NULL 跟随全局/皮肤默认） |
+| showTimestamp / showBarcode | INTEGER NOT NULL DEFAULT 1 | 时间戳与 SVG 条形码开关 0/1 |
+| archiveEffect | TEXT | 归档时使用的特效（`crumple`/`tear`/`fold`/`fade`） |
+| syncedToCalendarAt | TEXT | 自由小票已写入日历时间戳（防重复写入） |
+| archivedAt / deletedAt | TEXT | 归档/删除时间 |
+| createdAt / updatedAt | TEXT NOT NULL | 时间戳 |
+
+索引：`idx_receipt_notes_status (status, updatedAt)`、`idx_receipt_notes_date (noteDate)`、`idx_receipt_notes_project (projectId, noteDate)`。
+
+## receipt_task_links — 日历联动小票条目锁定（v5 新增）
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| id | INTEGER PK AUTOINCREMENT | 主键 |
+| receiptId | INTEGER NOT NULL REFERENCES receipt_notes(id) ON DELETE CASCADE | 所属小票 |
+| taskId | INTEGER NOT NULL | 关联 `tasks.id`（删除小票仅删本行，绝不删除原任务） |
+| occurrenceDate | TEXT NOT NULL | 锁定的任务发生日期 `YYYY-MM-DD` |
+| sortOrder | INTEGER NOT NULL DEFAULT 0 | 排序 |
+| createdAt | TEXT NOT NULL | 加入时间 |
+
+唯一约束：`UNIQUE(receiptId, taskId, occurrenceDate)`；索引：`idx_receipt_links_task`、`idx_receipt_links_receipt`。
+
 ## settings — KV 设置
 
 | 列 | 类型 | 说明 |
@@ -152,7 +191,7 @@
 | key | TEXT PK | 键名 |
 | value | TEXT NOT NULL | JSON 值 |
 
-常用键：`theme`（light/dark/system）、`widgetPrefs`（悬浮窗位置/尺寸/置顶/透明度，JSON）、`lastFailedCheckDate`（过期失败标记日期）。
+常用键：`theme`（light/dark/system）、`widgetPrefs`（悬浮窗位置/尺寸/置顶/透明度，JSON）、`receiptPrefs`（热敏小票打印机常驻、默认版式/纸色/胶带/归档特效/音效/同屏上限，JSON）、`lastFailedCheckDate`（过期失败标记日期）。
 
 `selectedWorkspaceScope` 保存 JSON 对象。`{"type":"all"}` 表示全部项目，`{"type":"company","companyId":2}` 表示公司下所有项目，`{"type":"project","projectId":1}` 表示单个项目。
 
@@ -160,7 +199,7 @@
 
 ## 迁移约定
 
-- 版本号存于 `PRAGMA user_version`，当前版本为 `4`。v2 新增打卡 `skipDates`，v3 新增项目及任务归属，v4 新增公司及项目的公司归属。
+- 版本号存于 `PRAGMA user_version`，当前版本为 `5`。v2 新增打卡 `skipDates`，v3 新增项目及任务归属，v4 新增公司及项目的公司归属，v5 新增桌面热敏小票 `receipt_notes` 与 `receipt_task_links`。
 - v4 获取 SQLite 写锁后检查版本及 `PRAGMA table_info(projects)`。缺少 `companyId` 时在同一事务内重建项目表，保留旧项目主键、名称、创建时间和自增上界，旧项目归入默认公司。事务同时创建默认公司、索引及公司归属触发器，恢复任务项目触发器并提交版本号。
 - 每次结构变更：在 `SqliteDb.migrate()` 中递增版本并追加建表/改表 SQL。
 - 已发布的迁移不可修改，只能追加。

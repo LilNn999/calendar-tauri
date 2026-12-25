@@ -53,6 +53,16 @@ export const IPC = {
   // 成就
   ACHIEVEMENTS_LIST: 'achievements:list',
 
+  // 桌面热敏小票
+  RECEIPTS_LIST: 'receipts:list',
+  RECEIPTS_GET: 'receipts:get',
+  RECEIPTS_CREATE: 'receipts:create',
+  RECEIPTS_UPDATE: 'receipts:update',
+  RECEIPTS_DELETE: 'receipts:delete',
+  RECEIPTS_COMMIT_FREEFORM_TO_CALENDAR: 'receipts:commitFreeformToCalendar',
+  RECEIPTS_GET_PREFS: 'receipts:getPrefs',
+  RECEIPTS_SAVE_PREFS: 'receipts:savePrefs',
+
   // 系统
   SYSTEM_GET_WIDGET_PREFS: 'system:getWidgetPrefs',
   SYSTEM_SAVE_WIDGET_PREFS: 'system:saveWidgetPrefs',
@@ -75,12 +85,25 @@ export const IPC = {
   SYSTEM_ZOOM_OUT: 'system:zoomOut',
   SYSTEM_ZOOM_RESET: 'system:zoomReset',
   SYSTEM_EXPORT_TASK_PDF: 'system:exportTaskPdf',      // 桌面原生保存：把当前快照导出为 PDF
+  SYSTEM_RECEIPT_TOGGLE_PRINTER: 'system:receiptTogglePrinter',
+  SYSTEM_RECEIPT_SHOW_PRINTER: 'system:receiptShowPrinter',
+  SYSTEM_RECEIPT_TAKE_PRINTER_PRESET: 'system:receiptTakePrinterPreset',
+  SYSTEM_RECEIPT_HIDE_PRINTER: 'system:receiptHidePrinter',
+  SYSTEM_RECEIPT_SET_PRINTER_PINNED: 'system:receiptSetPrinterPinned',
+  SYSTEM_RECEIPT_OPEN_CARD: 'system:receiptOpenCard',
+  SYSTEM_RECEIPT_CLOSE_CARD: 'system:receiptCloseCard',
+  SYSTEM_RECEIPT_SET_CARD_TOP: 'system:receiptSetCardTop',
+  SYSTEM_RECEIPT_SYNC_STACK: 'system:receiptSyncStack',
+  SYSTEM_RECEIPT_TOGGLE_ALL_DESKTOP: 'system:receiptToggleAllDesktop',
+  SYSTEM_RECEIPT_SAVE_PNG: 'system:receiptSavePng',
 
   // 推送（主进程 → 渲染器）
   PUSH_TASKS_FAILED: 'push:tasksFailed',
   PUSH_ACHIEVEMENT_UNLOCKED: 'push:achievementUnlocked',
   PUSH_WIDGET_DATA_REFRESH: 'push:widgetDataRefresh',
   PUSH_PROJECTS_CHANGED: 'push:projectsChanged',
+  PUSH_RECEIPTS_CHANGED: 'push:receiptsChanged',
+  PUSH_RECEIPT_PRINTER_PRESET: 'push:receiptPrinterPreset',
   PUSH_THEME_CHANGED: 'push:themeChanged',
   PUSH_SKIN_CHANGED: 'push:skinChanged',
   PUSH_FULLSCREEN_CHANGED: 'push:fullscreenChanged',

@@ -4,7 +4,10 @@
   "description": "日历应用最小权限集",
   "windows": [
     "main",
-    "floating"
+    "floating",
+    "receipt-printer",
+    "receipt-stack",
+    "receipt-*"
   ],
   "permissions": [
     "core:default",

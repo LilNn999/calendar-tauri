@@ -1,0 +1,341 @@
+/* ================= 桌面热敏小票系统专属样式 ================= */
+body.receipt-transparent-window,
+body.receipt-transparent-window #root {
+  background: transparent !important;
+  overflow: hidden;
+  user-select: none;
+}
+
+.rn-font-mono { font-family: "JetBrains Mono", "Cascadia Mono", "Consolas", "PingFang SC", "Microsoft YaHei UI", monospace; }
+.rn-font-sans { font-family: "Inter", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif; }
+.rn-font-hand { font-family: "LXGW WenKai", "KaiTi", "STKaiti", "Segoe Print", cursive, sans-serif; }
+
+/* ================= 锯齿热敏纸与三套质感版式 ================= */
+.rn-card {
+  position: relative;
+  user-select: none;
+  filter: drop-shadow(0 12px 18px rgba(15, 23, 42, 0.24));
+  transition: filter 0.18s ease;
+}
+.rn-card.rn-size-sm .rn-sheet { font-size: 11.5px; }
+.rn-card.rn-size-md .rn-sheet { font-size: 12.5px; }
+.rn-card.rn-size-lg .rn-sheet { font-size: 14px; }
+
+.rn-edge {
+  height: 7px;
+  width: 100%;
+  display: block;
+  background-size: 12px 7px;
+  background-repeat: repeat-x;
+}
+.rn-edge-top {
+  background-image:
+    linear-gradient(135deg, transparent 50%, var(--rn-paper-bg, #ffffff) 50%),
+    linear-gradient(225deg, transparent 50%, var(--rn-paper-bg, #ffffff) 50%);
+}
+.rn-edge-bottom {
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--rn-paper-bg, #ffffff) 50%),
+    linear-gradient(315deg, transparent 50%, var(--rn-paper-bg, #ffffff) 50%);
+}
+
+.rn-sheet {
+  position: relative;
+  padding: 13px 14px 12px;
+  background: var(--rn-paper-bg, #ffffff);
+  color: var(--rn-paper-ink, #1c1d21);
+}
+
+/* 1. 经典极简（普通日常） */
+.rn-style-classic .rn-sheet {
+  background-image: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+/* 2. 复古收银热敏（纸卷立体明暗 + POS 票头与尾注） */
+.rn-style-retro-pos .rn-sheet {
+  padding: 13px 15px 13px;
+  background-image:
+    linear-gradient(90deg,
+      rgba(0, 0, 0, 0.065) 0%,
+      rgba(255, 255, 255, 0.16) 14%,
+      transparent 38%,
+      transparent 64%,
+      rgba(0, 0, 0, 0.025) 86%,
+      rgba(0, 0, 0, 0.08) 100%),
+    repeating-linear-gradient(0deg,
+      transparent 0px, transparent 2px,
+      rgba(0, 0, 0, 0.018) 2px, rgba(0, 0, 0, 0.018) 3px);
+  text-shadow: 0 0 0.35px currentColor;
+}
+.rn-pos-banner {
+  text-align: center;
+  padding: 5px 0 6px;
+  margin-bottom: 6px;
+  border-top: 2px double var(--rn-paper-rule, rgba(0, 0, 0, 0.28));
+  border-bottom: 2px double var(--rn-paper-rule, rgba(0, 0, 0, 0.28));
+}
+.rn-pos-store {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 1.6px;
+  opacity: 0.72;
+  text-transform: uppercase;
+}
+.rn-style-retro-pos .rn-item-row {
+  padding: 2px 0;
+  border-bottom: 1px dotted var(--rn-paper-rule, rgba(0, 0, 0, 0.18));
+}
+.rn-pos-summary {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 2px double var(--rn-paper-rule, rgba(0, 0, 0, 0.28));
+  font-size: 10.5px;
+}
+.rn-pos-thanks {
+  text-align: center;
+  font-size: 9px;
+  letter-spacing: 1.3px;
+  opacity: 0.62;
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--rn-paper-rule, rgba(0, 0, 0, 0.2));
+}
+
+/* 3. 棉纸活版（高质感纤维肌理 + 淡横格 + 双线花饰内框） */
+.rn-style-craft-letterpress {
+  filter: drop-shadow(0 15px 22px rgba(15, 23, 42, 0.28));
+}
+.rn-style-craft-letterpress .rn-edge {
+  height: 5px;
+  background-size: 8px 5px;
+}
+.rn-style-craft-letterpress .rn-sheet {
+  padding: 14px;
+  background-image:
+    radial-gradient(rgba(120, 90, 50, 0.055) 1px, transparent 1px),
+    radial-gradient(rgba(0, 0, 0, 0.035) 0.7px, transparent 0.7px),
+    repeating-linear-gradient(180deg, transparent 0px, transparent 23px, rgba(0, 0, 0, 0.035) 23px, rgba(0, 0, 0, 0.035) 24px);
+  background-size: 11px 11px, 7px 7px, 100% 24px;
+  background-position: 0 0, 3px 4px, 0 10px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.07), inset 0 0 22px rgba(130, 95, 50, 0.08);
+}
+.rn-craft-frame {
+  position: relative;
+  padding: 10px 10px 9px;
+  border: 1px solid var(--rn-paper-rule, rgba(0, 0, 0, 0.24));
+  outline: 1px solid var(--rn-paper-rule, rgba(0, 0, 0, 0.12));
+  outline-offset: -4px;
+}
+.rn-craft-corner {
+  position: absolute;
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* ================= 顶部胶带与贴纸 ================= */
+.rn-tape {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1.8deg);
+  z-index: 6;
+  pointer-events: none;
+}
+.rn-tape-washi-cream {
+  width: 82px;
+  height: 20px;
+  background: rgba(244, 224, 182, 0.85);
+  border-left: 2px dashed rgba(180, 145, 90, 0.35);
+  border-right: 2px dashed rgba(180, 145, 90, 0.35);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+.rn-tape-washi-grid {
+  width: 86px;
+  height: 20px;
+  background-color: rgba(147, 197, 253, 0.78);
+  background-image:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.45) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.45) 1px, transparent 1px);
+  background-size: 7px 7px;
+}
+.rn-tape-washi-neon {
+  width: 88px;
+  height: 19px;
+  background: linear-gradient(90deg, rgba(255, 113, 206, 0.85), rgba(1, 205, 254, 0.85));
+}
+.rn-tape-stamp-red {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  top: -14px;
+  background: #c82333;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(200, 35, 51, 0.35);
+}
+.rn-tape-star-gold {
+  width: 28px;
+  height: 28px;
+  top: -13px;
+  font-size: 21px;
+  line-height: 28px;
+  text-align: center;
+  color: #eab308;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.22));
+}
+
+/* ================= 迷你热敏打印机机身与拉丝金属切刀 ================= */
+.rn-printer-body {
+  border-radius: 22px;
+  padding: 13px 13px 10px;
+  position: relative;
+  background: var(--rn-housing-bg, #e8ecf2);
+  color: var(--rn-housing-ink, #1d2430);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.35), inset 0 2px 3px rgba(255, 255, 255, 0.5), inset 0 -5px 10px rgba(0, 0, 0, 0.16);
+}
+.rn-chute-bezel {
+  position: relative;
+  border-radius: 9px 9px 7px 7px;
+  padding: 4px 5px 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.12));
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.35);
+  z-index: 6;
+}
+.rn-paper-slot {
+  height: 11px;
+  border-radius: 5px;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #06070a 0%, #151922 65%, #242a36 100%);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.95);
+}
+.rn-thermal-glow {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 1px;
+  height: 4px;
+  border-radius: 99px;
+  background: radial-gradient(ellipse at center, rgba(251, 146, 60, 0.85), transparent 72%);
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.rn-printing .rn-thermal-glow {
+  opacity: 0.95;
+  animation: rnThermalPulse 0.16s infinite alternate;
+}
+@keyframes rnThermalPulse {
+  from { opacity: 0.35; transform: scaleX(0.86); }
+  to { opacity: 0.95; transform: scaleX(1.04); }
+}
+.rn-cutter-bar {
+  position: relative;
+  margin-top: 3px;
+  height: 24px;
+  border-radius: 4px 4px 6px 6px;
+  background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 44%, #94a3b8 100%);
+  border: 1px solid rgba(15, 23, 42, 0.26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 3px 6px rgba(0, 0, 0, 0.22);
+  opacity: 0.78;
+  transition: opacity 0.22s ease, box-shadow 0.22s ease;
+}
+.rn-cutter-bar.rn-ready {
+  opacity: 1;
+  cursor: ew-resize;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 4px 12px rgba(14, 165, 233, 0.28);
+}
+.rn-metal-teeth {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -5px;
+  height: 5px;
+  pointer-events: none;
+  background-image:
+    linear-gradient(135deg, #94a3b8 50%, transparent 50%),
+    linear-gradient(225deg, #64748b 50%, transparent 50%);
+  background-size: 7px 5px;
+  background-repeat: repeat-x;
+}
+.rn-cutter-knob {
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 28px;
+  height: 18px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #475569 0%, #1e293b 55%, #0f172a 100%);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  pointer-events: none;
+  z-index: 3;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  will-change: transform;
+}
+
+/* ================= 4 种归档特效材质辅助样式 ================= */
+.rn-fold-back {
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0%, rgba(15, 23, 42, 0.08) 100%),
+    repeating-linear-gradient(0deg, transparent 0px, transparent 3px, rgba(15, 23, 42, 0.018) 3px, rgba(15, 23, 42, 0.018) 4px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.16);
+}
+.rn-fold-packet {
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow:
+    0 6px 14px rgba(15, 23, 42, 0.2),
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    inset -2px -2px 0 rgba(15, 23, 42, 0.08);
+}
+.rn-archive-stamp {
+  position: absolute;
+  top: 22px;
+  right: 16px;
+  width: 64px;
+  height: 64px;
+  border-radius: 9999px;
+  border: 2.5px solid rgba(200, 42, 54, 0.78);
+  outline: 1px solid rgba(200, 42, 54, 0.42);
+  outline-offset: -5px;
+  color: rgba(200, 42, 54, 0.85);
+  background: rgba(200, 42, 54, 0.06);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 12px;
+  line-height: 1.15;
+  letter-spacing: 1px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+  pointer-events: none;
+  z-index: 20;
+  will-change: transform, opacity;
+}
+.rn-archive-stamp small {
+  font-size: 7px;
+  letter-spacing: 0.9px;
+  opacity: 0.82;
+  margin-top: 1px;
+}
+.rn-card-appear {
+  animation: rnCardDropIn 0.34s cubic-bezier(0.18, 0.92, 0.24, 1.02);
+}
+@keyframes rnCardDropIn {
+  0% { opacity: 0; transform: perspective(860px) translate3d(-18px, -16px, 0) rotate(-6deg) scale(1.03); }
+  100% { opacity: 1; transform: perspective(860px) translate3d(0, 0, 0) rotate(0deg) scale(1); }
+}

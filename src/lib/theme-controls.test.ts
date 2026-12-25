@@ -23,6 +23,8 @@ const expectedPickers = {
   'components/tasks/TaskCreateDialog.tsx': ['date'],
   'components/tasks/TaskCreationSidebar.tsx': ['date'],
   'components/tasks/TaskEditDialog.tsx': ['date'],
+  'receipt/ReceiptPaper.tsx': ['time'],
+  'receipt/ReceiptPrinterApp.tsx': ['date', 'date'],
   'widget/WidgetCheckinRow.tsx': ['time'],
   'widget/WidgetShell.tsx': ['date'],
 }
@@ -77,7 +79,7 @@ test('四个原生下拉框使用与当前主题一致的内凹控件底色', ()
   const selects = sources.flatMap(([filename, source]) =>
     Array.from(source.matchAll(/<select\b([\s\S]*?)<\/select>/g), ([, control]) => ({ filename, control })),
   )
-  assert.equal(selects.length, 4)
+  assert.equal(selects.length, 16)
   for (const { filename, control } of selects) {
     assert.match(control, /className="control-inset[^"\n]*"/, filename)
     assert.doesNotMatch(control, /colorScheme=|\[color-scheme:/, filename)
