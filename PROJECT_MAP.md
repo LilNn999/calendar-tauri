@@ -6,10 +6,10 @@
 
 | 模块 | 位置 | 职责 |
 | --- | --- | --- |
-| 应用入口 | `src/main.tsx` | 初始化桥接与数据层，挂载主窗/悬浮窗 |
+| 应用入口 | `src/main.tsx` | 初始化桥接与数据层，路由挂载主窗 / 悬浮窗 / 热敏打印机 / 桌面小票 / 小票叠并注册应用内 `Alt+R` 兜底快捷键 |
 | 根组件 | `src/App.tsx` | 源布局 1:1：顶部 TabBar（日历 / 数据分析）+ 全屏横幅 |
 | 悬浮窗 | `src/FloatingApp.tsx` | 挂载 `WidgetShell`（透明置顶小窗） |
-| 桌面热敏小票 | `src/receipt/`、`src/lib/receipts.ts`、`receipt-db.ts`、`receipt-migration.ts`、`receipt-audio.ts`、`receipt-png-export.ts`、`src/store/useReceiptStore.ts`、`src/styles/receipt.css` | 双轨桌面小票系统（自由小票 + 日历联动小票）、三套质感版式、60fps 弹簧吐纸/切纸、4 种归档特效与 Web Audio 合成音效、宽幅小票箱与 2× PNG 长图导出 |
+| 桌面热敏小票 | `src/receipt/`（含 `ReceiptArchiveStage.tsx`）、`src/lib/receipts.ts`、`receipt-db.ts`、`receipt-migration.ts`、`receipt-audio.ts`、`receipt-png-export.ts`、`src/store/useReceiptStore.ts`、`src/styles/receipt.css` | 双轨桌面小票系统（自由小票 + 日历联动小票，支持四类每日打卡双向同步）、三套质感版式、60fps 弹簧吐纸/切纸、4 种 60fps 物理归档特效与 Web Audio 分段音效、设置页试看、宽幅小票箱与 2× PNG 长图导出 |
 | 页面 | `src/pages/` | `CalendarPage.tsx`（主日历）/ `AnalyticsPage.tsx`（统计） |
 | 共享类型 | `src/shared/` | `types.ts` / `constants.ts` / `ipc-channels.ts`，公司、项目和工作区范围的实体类型来自 `src/lib/types.ts` |
 | API 层 | `src/api/index.ts` | 类型化 IPC 封装（走 `window.electronAPI`） |
@@ -33,7 +33,7 @@
 | 日历组件 | `src/components/calendar/` | CalendarHeader / MonthView / WeekView / DayCell / PureDayCell（日历模式纯日历格子）/ HolidayBadge / DayDetailPopup / MonthlyDayStatsPopover（月度天数统计图标与悬浮信息窗） |
 | 侧栏组件 | `src/components/sidebar/` | RightSidebar / TaskOverviewPanel / CheckinPanel / TaskPanel |
 | 任务组件 | `src/components/tasks/` | TaskCreationSidebar / TaskEditDialog / RecycleBinDialog（按工作区范围筛选） / TaskExportDialog（公司分组范围选择、循环选项与皮肤预览） / 子任务/优先级/重复 |
-| 打卡组件 | `src/components/checkins/` | 定义管理 / 布尔 / 数值 / 文本 / 时间 / 打卡值弹窗 |
+| 打卡组件 | `src/components/checkins/` | 定义管理 / 开关 / 数值 / 文本 / 时间 / 打卡值弹窗 |
 | 统计组件 | `src/components/analytics/` | 完成率柱状图 / 环形图 / 数值趋势（自绘 SVG，无 recharts） |
 | 布局组件 | `src/components/layout/` | TabBar / SettingsDialog / SkinSwitcher / WhatsNewDialog |
 | 强度组件 | `src/components/streaks/` | StreakBadge / AchievementToast |
@@ -41,10 +41,10 @@
 | 主题样式 | `src/styles/globals.css` | 六套皮肤的浅色／深色语义令牌、日历状态、控件与悬浮窗令牌、动画关键帧 |
 | Rust 入口 | `src-tauri/src/main.rs` | 调用 `lib.rs::run()` |
 | Rust 装配 | `src-tauri/src/lib.rs` | 插件注册（sql/autostart/single-instance/global-shortcut/window-state）、窗口/托盘初始化 |
-| 托盘 | `src-tauri/src/tray.rs` | 系统托盘菜单（显示主窗 / 切换悬浮窗 / 退出） |
+| 托盘 | `src-tauri/src/tray.rs` | 系统托盘菜单（显示主窗 / 切换悬浮窗 / 切换小票打印机 / 显隐桌面小票 / 退出） |
 | 悬浮窗 | `src-tauri/src/floating.rs` | 置顶小窗创建/切换 |
-| 小票多窗调度 | `src-tauri/src/receipt_windows.rs` | `receipt-printer` / `receipt-<id>` / `receipt-stack` 透明窗管理、托盘切换、全局 `Alt+R` 与原生 PNG 保存命令 |
-| Rust 命令 | `src-tauri/src/commands.rs` | 版本 / 自启 / 悬浮窗切换 / 退出 |
+| 小票多窗调度 | `src-tauri/src/receipt_windows.rs` | `receipt-printer` / `receipt-<id>` / `receipt-stack` 透明窗管理（启动预建打印机 + 异步 `spawn_blocking` 防 WebView2 死锁）、托盘切换与原生 PNG 保存命令 |
+| Rust 命令 | `src-tauri/src/commands.rs` | 版本 / 自启 / 悬浮窗切换 / 逐键容错全局快捷键（`Alt+Q` / `Alt+R` 兜底 `Alt+Shift+R` / `Ctrl+Shift+M`）/ 退出 |
 | SQLite v4 事务 | `src-tauri/src/project_migration.rs` | 复用 SQL 插件连接池，在同一 SQLite 连接上检查版本、重建项目表并提交迁移 |
 | 导出 PDF | `src-tauri/src/task_export.rs` + `src-tauri/src/task_export/windows.rs` | `export_task_pdf` 命令：系统保存对话框（Rust 内调用，无需前端 dialog/fs 权限）、单作业守卫、专属隐藏打印窗与 Windows WebView2 `PrintToPdf`、60 秒超时、成功后校验 `%PDF-` 并在同目录替换目标文件、临时文件清理；打印窗标签不进入窗口状态记忆 |
 | 权限 | `src-tauri/capabilities/default.json` | 窗口/事件/SQL/自启等最小权限集；导出功能未新增权限（打印与保存在 Rust 内完成） |
@@ -58,6 +58,7 @@
 - `companies` / `projects` — 公司及其项目（默认公司和默认项目均为 `id=1`，`projects.companyId` 与 `tasks.projectId` 建立归属）；打卡和每日备注共享
 - `subtasks` / `subtask_occurrences` — 子任务与每日完成状态
 - `checkin_definitions` / `checkin_entries` — 打卡定义与记录
+- `receipt_notes` / `receipt_task_links` — 桌面热敏小票主表与日历联动任务锁定表（SQLite v5）
 - `daily_notes` — 每日备注
 - `achievement_definitions` / `earned_achievements` — 成就体系
 - `settings` — KV 设置（theme / skin / widgetPrefs / selectedWorkspaceScope 等）
