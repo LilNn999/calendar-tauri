@@ -94,6 +94,9 @@ export const IPC = {
   SYSTEM_RECEIPT_CLOSE_CARD: 'system:receiptCloseCard',
   SYSTEM_RECEIPT_SET_CARD_TOP: 'system:receiptSetCardTop',
   SYSTEM_RECEIPT_SYNC_STACK: 'system:receiptSyncStack',
+  SYSTEM_RECEIPT_SET_STACK_EXPANDED: 'system:receiptSetStackExpanded',
+  SYSTEM_RECEIPT_ANIMATE_TO_STACK: 'system:receiptAnimateToStack',
+  SYSTEM_RECEIPT_NOTIFY_STACK_CATCH: 'system:receiptNotifyStackCatch',
   SYSTEM_RECEIPT_TOGGLE_ALL_DESKTOP: 'system:receiptToggleAllDesktop',
   SYSTEM_RECEIPT_SAVE_PNG: 'system:receiptSavePng',
 
@@ -104,6 +107,8 @@ export const IPC = {
   PUSH_PROJECTS_CHANGED: 'push:projectsChanged',
   PUSH_RECEIPTS_CHANGED: 'push:receiptsChanged',
   PUSH_RECEIPT_PRINTER_PRESET: 'push:receiptPrinterPreset',
+  PUSH_RECEIPT_CARD_TO_STACK: 'push:receiptCardToStack',
+  PUSH_RECEIPT_STACK_CATCH: 'push:receiptStackCatch',
   PUSH_THEME_CHANGED: 'push:themeChanged',
   PUSH_SKIN_CHANGED: 'push:skinChanged',
   PUSH_FULLSCREEN_CHANGED: 'push:fullscreenChanged',

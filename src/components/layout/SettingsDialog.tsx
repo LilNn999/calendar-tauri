@@ -94,6 +94,26 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
                   onCheckedChange={(v) => void saveReceiptPrefs({ printerPinnedToDesktop: v })}
                 />
               </div>
+              <div className="flex items-center justify-between px-4 py-2.5">
+                <div>
+                  <p className="text-sm font-medium">桌面右下角显示小票叠</p>
+                  <p className="text-xs text-muted-foreground">默认常驻桌面右下角收纳小票，关闭后仅在顶部「小票墙」查看</p>
+                </div>
+                <Switch
+                  checked={receiptPrefs.showDesktopStack}
+                  onCheckedChange={(v) => void saveReceiptPrefs({ showDesktopStack: v })}
+                />
+              </div>
+              <div className="flex items-center justify-between px-4 py-2.5">
+                <div>
+                  <p className="text-sm font-medium">默认联动当前日历皮肤</p>
+                  <p className="text-xs text-muted-foreground">打印机、小票叠与新打小票自动跟随当前日历皮肤配色</p>
+                </div>
+                <Switch
+                  checked={receiptPrefs.followSkin}
+                  onCheckedChange={(v) => void saveReceiptPrefs({ followSkin: v })}
+                />
+              </div>
               <div className="px-4 py-2.5 flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-medium">归档完成特效</p>
@@ -178,13 +198,6 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
                 <Switch
                   checked={receiptPrefs.soundEnabled}
                   onCheckedChange={(v) => void saveReceiptPrefs({ soundEnabled: v })}
-                />
-              </div>
-              <div className="flex items-center justify-between px-4 py-2.5">
-                <p className="text-sm font-medium">默认联动当前日历皮肤</p>
-                <Switch
-                  checked={receiptPrefs.followSkin}
-                  onCheckedChange={(v) => void saveReceiptPrefs({ followSkin: v })}
                 />
               </div>
               <div className="flex items-center justify-between px-4 py-2.5 gap-3">

@@ -13,5 +13,6 @@ screen-check.png
 screenshot.jpg
 # Codex 本地模型配置
 .codex-models-override.json
-# 安装包与编译产物
+# 安装包、宣传视频大文件与编译产物
 安装包/
+宣传视频/

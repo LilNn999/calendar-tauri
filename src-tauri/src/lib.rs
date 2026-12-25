@@ -81,6 +81,7 @@ pub fn run() {
             receipt_windows::receipt_close_card,
             receipt_windows::receipt_set_card_top,
             receipt_windows::receipt_sync_stack_window,
+            receipt_windows::receipt_set_stack_expanded,
             receipt_windows::receipt_toggle_all_desktop,
             receipt_windows::save_receipt_png,
         ])

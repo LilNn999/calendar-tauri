@@ -369,17 +369,17 @@ export function TaskOverviewPanel({ selectedDate }: { selectedDate: string | nul
   return (
     <div className="flex flex-col gap-3 p-3">
       {/* 头部 */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h4 className="text-sm font-semibold">任务总览</h4>
-          <span className="text-[10px] text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">
-            {pendingCount}待 · {completedCount}完
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <h4 className="text-sm font-semibold whitespace-nowrap shrink-0">任务总览</h4>
+          <span className="text-[10px] text-muted-foreground bg-secondary px-1.5 py-0.5 rounded-full whitespace-nowrap shrink-0">
+            {pendingCount}待·{completedCount}完
           </span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5 shrink-0">
         <button
           onClick={() => void receiptsApi.showPrinter({ mode: 'linked', sourceType: 'today' })}
-          className="surface-action h-7 w-7 flex items-center justify-center rounded-full transition-colors"
+          className="surface-action h-6 w-6 flex items-center justify-center rounded-full transition-colors"
           aria-label="打印热敏小票"
           title="打印热敏小票（Alt+R）"
         >
@@ -387,7 +387,7 @@ export function TaskOverviewPanel({ selectedDate }: { selectedDate: string | nul
         </button>
         <button
           onClick={() => setShowExport(true)}
-          className="surface-action h-7 w-7 flex items-center justify-center rounded-full transition-colors"
+          className="surface-action h-6 w-6 flex items-center justify-center rounded-full transition-colors"
           aria-label="导出未完成任务"
           title="导出未完成任务"
         >
@@ -395,14 +395,14 @@ export function TaskOverviewPanel({ selectedDate }: { selectedDate: string | nul
         </button>
         <button
           onClick={() => setShowRecycleBin(true)}
-          className="surface-action h-7 w-7 flex items-center justify-center rounded-full transition-colors"
+          className="surface-action h-6 w-6 flex items-center justify-center rounded-full transition-colors"
           title="回收箱"
         >
           <Archive className="h-3.5 w-3.5" />
         </button>
-        <Button size="sm" variant="outline" className="h-7 text-xs rounded-xl"
+        <Button size="sm" variant="outline" className="h-7 px-2 text-xs rounded-xl whitespace-nowrap"
           onClick={() => setShowCreate(true)}>
-          <Plus className="h-3 w-3 mr-1" />新增
+          <Plus className="h-3 w-3 mr-0.5" />新增
         </Button>
         </div>
       </div>

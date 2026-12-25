@@ -33,14 +33,17 @@ export default function ReceiptCardApp({ receiptId }: { receiptId: number }) {
   const [entries, setEntries] = useState<CheckinEntry[]>([])
   const [dailyNote, setDailyNote] = useState('')
   const [archivingEffect, setArchivingEffect] = useState<ReceiptArchiveEffect | null>(null)
+  const [stackingOut, setStackingOut] = useState(false)
 
   const wrapRef = useRef<HTMLDivElement>(null)
   const archivingRef = useRef(false)
+  const stackingTimerRef = useRef<number | null>(null)
   const prefsRef = useRef(prefs)
   prefsRef.current = prefs
-  archivingRef.current = Boolean(archivingEffect)
+  archivingRef.current = Boolean(archivingEffect || stackingOut)
 
   const hydrate = useCallback(async () => {
+    if (archivingRef.current) return
     const rec = await receiptsApi.get(receiptId)
     if (!rec) {
       if (isTauri) void receiptsApi.closeCardWindow(receiptId)
@@ -76,12 +79,21 @@ export default function ReceiptCardApp({ receiptId }: { receiptId: number }) {
     void initialize().then(() => hydrate())
     const unData = window.electronAPI.on(IPC.PUSH_WIDGET_DATA_REFRESH, () => { void hydrate() })
     const unRec = window.electronAPI.on(IPC.PUSH_RECEIPTS_CHANGED, () => { void hydrate() })
+    const unToStack = window.electronAPI.on(IPC.PUSH_RECEIPT_CARD_TO_STACK, (targetId: unknown) => {
+      if (Number(targetId) !== receiptId) return
+      setStackingOut((prev) => {
+        if (!prev) receiptAudio.stackSlideIn(prefsRef.current.soundEnabled)
+        return true
+      })
+    })
     return () => {
       document.body.classList.remove('receipt-transparent-window')
+      if (stackingTimerRef.current) window.clearTimeout(stackingTimerRef.current)
       unData()
       unRec()
+      unToStack()
     }
-  }, [initialize, hydrate])
+  }, [initialize, hydrate, receiptId])
 
   // 自动跟随票面高度微调透明窗口尺寸，为归档物理动画预留透明缓冲防止裁边
   useEffect(() => {
@@ -164,8 +176,12 @@ export default function ReceiptCardApp({ receiptId }: { receiptId: number }) {
         void updateReceipt(receipt.id, { alwaysOnTop: !receipt.alwaysOnTop }).then(() => hydrate())
       }}
       onMoveToStack={() => {
-        receiptAudio.fold(prefs.soundEnabled)
-        void moveToStack(receipt.id)
+        if (stackingOut || archivingEffect) return
+        setStackingOut(true)
+        receiptAudio.stackSlideIn(prefsRef.current.soundEnabled)
+        stackingTimerRef.current = window.setTimeout(() => {
+          void moveToStack(receipt.id, { skipCardAnim: true })
+        }, 300)
       }}
       onArchive={runArchiveWithEffect}
       onDelete={() => { void deleteReceipt(receipt.id) }}
@@ -228,7 +244,7 @@ export default function ReceiptCardApp({ receiptId }: { receiptId: number }) {
 
   return (
     <div className="w-full min-h-screen flex items-start justify-center pt-6 px-6 pb-10 bg-transparent">
-      <div ref={wrapRef} className="relative rn-card-appear">
+      <div ref={wrapRef} className={`relative ${stackingOut ? 'rn-card-to-stack' : 'rn-card-appear'}`}>
         <ReceiptArchiveStage
           effect={archivingEffect}
           paperBg={paperPalette.bg}

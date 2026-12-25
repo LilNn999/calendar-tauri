@@ -78,30 +78,33 @@ async function getMainWindow() {
 }
 
 // ==================== 数据变更通知 ====================
-function broadcastOtherWindows(channel: IpcChannel, payload?: unknown): void {
+async function broadcastOtherWindows(channel: IpcChannel, payload?: unknown): Promise<void> {
   if (isTauri) {
-    import("@tauri-apps/api/event")
-      .then(async ({ emit }) => {
-        const { getCurrentWindow } = await import("@tauri-apps/api/window");
-        const source = getCurrentWindow().label;
-        await emit(channel, { __source: source, data: payload });
-      })
-      .catch(() => {});
+    try {
+      const [{ emit }, { getCurrentWindow }] = await Promise.all([
+        import("@tauri-apps/api/event"),
+        import("@tauri-apps/api/window"),
+      ]);
+      const source = getCurrentWindow().label;
+      await emit(channel, { __source: source, data: payload });
+    } catch {
+      /* ignore */
+    }
   } else {
     emitLocal(channel, payload);
   }
 }
 
-function notifyDataChanged(): void {
-  broadcastOtherWindows(IPC.PUSH_WIDGET_DATA_REFRESH);
+function notifyDataChanged(): Promise<void> {
+  return broadcastOtherWindows(IPC.PUSH_WIDGET_DATA_REFRESH);
 }
 
-function notifyProjectsChanged(): void {
-  broadcastOtherWindows(IPC.PUSH_PROJECTS_CHANGED);
+function notifyProjectsChanged(): Promise<void> {
+  return broadcastOtherWindows(IPC.PUSH_PROJECTS_CHANGED);
 }
 
-function notifyReceiptsChanged(): void {
-  broadcastOtherWindows(IPC.PUSH_RECEIPTS_CHANGED);
+function notifyReceiptsChanged(): Promise<void> {
+  return broadcastOtherWindows(IPC.PUSH_RECEIPTS_CHANGED);
 }
 
 // 完成任务后检测成就解锁并推送
@@ -304,25 +307,25 @@ async function invoke(channel: IpcChannel, ...args: unknown[]): Promise<unknown>
       return db.getReceipt(args[0] as number);
     case IPC.RECEIPTS_CREATE: {
       const created = await db.createReceipt(args[0] as CreateReceiptPayload);
-      notifyReceiptsChanged();
+      await notifyReceiptsChanged();
       return created;
     }
     case IPC.RECEIPTS_UPDATE: {
       const updated = await db.updateReceipt(args[0] as number, args[1] as UpdateReceiptPayload);
-      notifyReceiptsChanged();
+      await notifyReceiptsChanged();
       return updated;
     }
     case IPC.RECEIPTS_DELETE:
       await db.deleteReceipt(args[0] as number);
-      notifyReceiptsChanged();
+      await notifyReceiptsChanged();
       return;
     case IPC.RECEIPTS_COMMIT_FREEFORM_TO_CALENDAR: {
       const res = await db.commitFreeformReceiptToCalendar(args[0] as number);
       if (res.createdCount > 0) {
         await maybeUnlock();
-        notifyDataChanged();
+        await notifyDataChanged();
       }
-      notifyReceiptsChanged();
+      await notifyReceiptsChanged();
       return res;
     }
     case IPC.RECEIPTS_GET_PREFS: {
@@ -333,7 +336,7 @@ async function invoke(channel: IpcChannel, ...args: unknown[]): Promise<unknown>
       const prev = normalizeReceiptPrefs(await db.getSetting<Partial<ReceiptPrefs> | null>(RECEIPT_PREFS_KEY, null));
       const next = normalizeReceiptPrefs({ ...prev, ...(args[0] as Partial<ReceiptPrefs>) });
       await db.setSetting(RECEIPT_PREFS_KEY, next);
-      notifyReceiptsChanged();
+      await notifyReceiptsChanged();
       return next;
     }
 
@@ -398,13 +401,13 @@ async function invoke(channel: IpcChannel, ...args: unknown[]): Promise<unknown>
       return db.getSetting<string>(THEME_KEY, "system");
     case IPC.SYSTEM_SET_THEME:
       await db.setSetting(THEME_KEY, String(args[0]));
-      broadcastOtherWindows(IPC.PUSH_THEME_CHANGED, String(args[0]));
+      await broadcastOtherWindows(IPC.PUSH_THEME_CHANGED, String(args[0]));
       return;
     case IPC.SYSTEM_GET_SKIN:
       return db.getSetting<string>(SKIN_KEY, "default");
     case IPC.SYSTEM_SET_SKIN:
       await db.setSetting(SKIN_KEY, String(args[0]));
-      broadcastOtherWindows(IPC.PUSH_SKIN_CHANGED, String(args[0]));
+      await broadcastOtherWindows(IPC.PUSH_SKIN_CHANGED, String(args[0]));
       return;
     case IPC.SYSTEM_SHOW_WIDGET: {
       const win = await getFloatingWindow();
@@ -511,6 +514,15 @@ async function invoke(channel: IpcChannel, ...args: unknown[]): Promise<unknown>
     case IPC.SYSTEM_RECEIPT_SYNC_STACK:
       if (isTauri) await invokeCore("receipt_sync_stack_window", { visible: Boolean(args[0]) });
       return;
+    case IPC.SYSTEM_RECEIPT_SET_STACK_EXPANDED:
+      if (isTauri) await invokeCore("receipt_set_stack_expanded", { expanded: Boolean(args[0]) });
+      return;
+    case IPC.SYSTEM_RECEIPT_ANIMATE_TO_STACK:
+      await broadcastOtherWindows(IPC.PUSH_RECEIPT_CARD_TO_STACK, Number(args[0]));
+      return;
+    case IPC.SYSTEM_RECEIPT_NOTIFY_STACK_CATCH:
+      await broadcastOtherWindows(IPC.PUSH_RECEIPT_STACK_CATCH, Number(args[0]));
+      return;
     case IPC.SYSTEM_RECEIPT_TOGGLE_ALL_DESKTOP:
       if (isTauri) await invokeCore("receipt_toggle_all_desktop");
       return;
@@ -541,6 +553,8 @@ async function invoke(channel: IpcChannel, ...args: unknown[]): Promise<unknown>
     case IPC.PUSH_PROJECTS_CHANGED:
     case IPC.PUSH_RECEIPTS_CHANGED:
     case IPC.PUSH_RECEIPT_PRINTER_PRESET:
+    case IPC.PUSH_RECEIPT_CARD_TO_STACK:
+    case IPC.PUSH_RECEIPT_STACK_CATCH:
       return;
 
     default: {
@@ -579,6 +593,8 @@ export async function initBridge(): Promise<void> {
       IPC.PUSH_PROJECTS_CHANGED,
       IPC.PUSH_RECEIPTS_CHANGED,
       IPC.PUSH_RECEIPT_PRINTER_PRESET,
+      IPC.PUSH_RECEIPT_CARD_TO_STACK,
+      IPC.PUSH_RECEIPT_STACK_CATCH,
       IPC.PUSH_ACHIEVEMENT_UNLOCKED,
       IPC.PUSH_TASKS_FAILED,
       IPC.PUSH_THEME_CHANGED,

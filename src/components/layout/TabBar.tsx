@@ -1,15 +1,14 @@
 import { useState } from 'react'
-import { CalendarDays, BarChart3, Settings, CalendarRange, ReceiptText } from 'lucide-react'
+import { CalendarDays, BarChart3, Settings, CalendarRange, ReceiptText, Printer } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { isTauri } from '@/lib/db'
+import { receiptsApi } from '@/api'
 import { useUIStore } from '@/store/useUIStore'
+import type { TabId } from '@/App'
 import { SettingsDialog } from './SettingsDialog'
 import { SkinSwitcher } from './SkinSwitcher'
 import { WindowControls } from './WindowControls'
 import { ProjectSwitcher } from '@/components/projects/ProjectSwitcher'
-import { ReceiptBoxDialog } from '@/receipt/ReceiptBoxDialog'
-
-type TabId = 'calendar' | 'analytics'
 
 interface TabBarProps {
   activeTab: TabId
@@ -18,7 +17,6 @@ interface TabBarProps {
 
 export function TabBar({ activeTab, onTabChange }: TabBarProps) {
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [receiptBoxOpen, setReceiptBoxOpen] = useState(false)
   const { calendarMode, setCalendarMode } = useUIStore()
 
   // 无边框窗口：点击标题栏区域拖动窗口（排除按钮/输入框等交互元素）
@@ -68,16 +66,22 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
             label="数据分析"
             onClick={() => onTabChange('analytics')}
           />
+          <TabButton
+            active={activeTab === 'receipts'}
+            icon={<ReceiptText className="h-3.5 w-3.5" />}
+            label="小票墙"
+            onClick={() => onTabChange('receipts')}
+          />
         </div>
 
-        {/* 右侧：小票箱 + 日历模式 + 换肤 + 设置按钮 */}
+        {/* 右侧：热敏打印机 + 日历模式 + 换肤 + 设置按钮 */}
         <div className="flex items-center justify-end gap-1">
           <button
-            onClick={() => setReceiptBoxOpen(true)}
+            onClick={() => void receiptsApi.showPrinter({ mode: 'freeform' })}
             className="surface-action h-8 w-8 flex items-center justify-center rounded-full transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0"
-            title="小票箱与热敏打印机（快捷键 Alt+R 呼出打印机）"
+            title="呼出迷你热敏打印机（快捷键 Alt+R）"
           >
-            <ReceiptText className="h-4 w-4" />
+            <Printer className="h-4 w-4" />
           </button>
           <button
             onClick={() => setCalendarMode(!calendarMode)}
@@ -100,7 +104,6 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
       </div>
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
-      <ReceiptBoxDialog open={receiptBoxOpen} onOpenChange={setReceiptBoxOpen} />
     </>
   )
 }

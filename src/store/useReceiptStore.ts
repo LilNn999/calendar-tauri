@@ -5,9 +5,13 @@ import { isTauri } from '@/lib/db'
 import {
   DEFAULT_RECEIPT_PREFS,
   receiptCardOuterWidth,
+  runArchiveReceiptFlow,
+  runDeleteReceiptFlow,
+  runMoveToStackFlow,
   selectDesktopOverflowVictim,
   type CreateReceiptPayload,
   type ReceiptArchiveEffect,
+  type ReceiptCardCloseFlowDeps,
   type ReceiptNote,
   type ReceiptPrefs,
   type UpdateReceiptPayload,
@@ -25,7 +29,7 @@ interface ReceiptState {
   createAndOpenReceipt: (payload: CreateReceiptPayload) => Promise<{ receipt: ReceiptNote; overflowedTitle: string | null }>
   updateReceipt: (id: number, patch: UpdateReceiptPayload) => Promise<ReceiptNote | null>
   archiveReceipt: (id: number, effect?: ReceiptArchiveEffect) => Promise<void>
-  moveToStack: (id: number) => Promise<void>
+  moveToStack: (id: number, opts?: { skipCardAnim?: boolean }) => Promise<void>
   repinToDesktop: (id: number) => Promise<void>
   scatterStackToDesktop: () => Promise<void>
   gatherDesktopToStack: () => Promise<void>
@@ -48,10 +52,39 @@ async function openNativeCard(r: ReceiptNote, prefs: ReceiptPrefs) {
   })
 }
 
-async function syncStackVisibility(receipts: ReceiptNote[]) {
+async function syncStackVisibility(prefs: ReceiptPrefs) {
   if (!isTauri) return
-  const hasStacked = receipts.some((r) => r.status === 'stacked')
-  await receiptsApi.syncStackWindow(hasStacked)
+  await receiptsApi.syncStackWindow(prefs.showDesktopStack)
+}
+
+function waitMs(ms: number) {
+  return new Promise<void>((resolve) => { window.setTimeout(resolve, ms) })
+}
+
+async function stackOverflowVictim(id: number) {
+  if (isTauri) {
+    await receiptsApi.animateCardToStack(id).catch(() => {})
+    await waitMs(300)
+  }
+  await receiptsApi.update(id, { status: 'stacked', alwaysOnTop: false })
+  if (isTauri) {
+    await receiptsApi.closeCardWindow(id).catch(() => {})
+  }
+}
+
+function buildCloseFlowDeps(get: () => ReceiptState): ReceiptCardCloseFlowDeps {
+  return {
+    isDesktopRuntime: isTauri,
+    showDesktopStack: get().prefs.showDesktopStack,
+    animateCardToStack: (id) => receiptsApi.animateCardToStack(id),
+    waitMs,
+    updateReceipt: (id, patch) => receiptsApi.update(id, patch),
+    deleteReceipt: (id) => receiptsApi.delete(id),
+    syncStackWindow: (visible) => receiptsApi.syncStackWindow(visible),
+    notifyStackCatch: (id) => receiptsApi.notifyStackCatch(id),
+    refresh: () => get().refresh(),
+    closeCardWindow: (id) => receiptsApi.closeCardWindow(id),
+  }
 }
 
 export const useReceiptStore = create<ReceiptState>((set, get) => ({
@@ -96,7 +129,7 @@ export const useReceiptStore = create<ReceiptState>((set, get) => ({
     for (const r of desktop) {
       await openNativeCard(r, prefs).catch(() => {})
     }
-    await syncStackVisibility(receipts).catch(() => {})
+    await syncStackVisibility(prefs).catch(() => {})
   },
 
   savePrefs: async (patch) => {
@@ -104,6 +137,9 @@ export const useReceiptStore = create<ReceiptState>((set, get) => ({
     set({ prefs: next })
     if (patch.printerPinnedToDesktop !== undefined && isTauri) {
       await receiptsApi.setPrinterPinned(next.printerPinnedToDesktop).catch(() => {})
+    }
+    if (patch.showDesktopStack !== undefined && isTauri) {
+      await receiptsApi.syncStackWindow(next.showDesktopStack).catch(() => {})
     }
     return next
   },
@@ -115,13 +151,13 @@ export const useReceiptStore = create<ReceiptState>((set, get) => ({
     let overflowedTitle: string | null = null
     if (victim) {
       overflowedTitle = victim.title || `小票 #${victim.id}`
-      await receiptsApi.update(victim.id, { status: 'stacked', alwaysOnTop: false })
-      if (isTauri) await receiptsApi.closeCardWindow(victim.id).catch(() => {})
+      await stackOverflowVictim(victim.id)
     }
     const created = await receiptsApi.create(payload)
     await get().refresh()
     await openNativeCard(created, get().prefs).catch(() => {})
-    await syncStackVisibility(get().receipts).catch(() => {})
+    await syncStackVisibility(get().prefs).catch(() => {})
+    if (victim && get().prefs.showDesktopStack) await receiptsApi.notifyStackCatch(victim.id).catch(() => {})
     return { receipt: created, overflowedTitle }
   },
 
@@ -136,22 +172,11 @@ export const useReceiptStore = create<ReceiptState>((set, get) => ({
 
   archiveReceipt: async (id, effect) => {
     const eff = effect ?? get().prefs.archiveEffect
-    await receiptsApi.update(id, {
-      status: 'archived',
-      alwaysOnTop: false,
-      archiveEffect: eff,
-      archivedAt: new Date().toISOString(),
-    })
-    if (isTauri) await receiptsApi.closeCardWindow(id).catch(() => {})
-    await get().refresh()
-    await syncStackVisibility(get().receipts).catch(() => {})
+    await runArchiveReceiptFlow(id, eff, new Date().toISOString(), buildCloseFlowDeps(get))
   },
 
-  moveToStack: async (id) => {
-    await receiptsApi.update(id, { status: 'stacked', alwaysOnTop: false })
-    if (isTauri) await receiptsApi.closeCardWindow(id).catch(() => {})
-    await get().refresh()
-    await syncStackVisibility(get().receipts).catch(() => {})
+  moveToStack: async (id, opts) => {
+    await runMoveToStackFlow(id, opts, buildCloseFlowDeps(get))
   },
 
   repinToDesktop: async (id) => {
@@ -159,13 +184,13 @@ export const useReceiptStore = create<ReceiptState>((set, get) => ({
     const desktop = receipts.filter((r) => r.status === 'desktop' && r.id !== id)
     const victim = selectDesktopOverflowVictim(desktop, prefs.maxOpenDesktopReceipts)
     if (victim) {
-      await receiptsApi.update(victim.id, { status: 'stacked', alwaysOnTop: false })
-      if (isTauri) await receiptsApi.closeCardWindow(victim.id).catch(() => {})
+      await stackOverflowVictim(victim.id)
     }
     const updated = await receiptsApi.update(id, { status: 'desktop', archivedAt: null })
     await get().refresh()
     if (updated) await openNativeCard(updated, get().prefs).catch(() => {})
-    await syncStackVisibility(get().receipts).catch(() => {})
+    await syncStackVisibility(get().prefs).catch(() => {})
+    if (victim && get().prefs.showDesktopStack) await receiptsApi.notifyStackCatch(victim.id).catch(() => {})
   },
 
   scatterStackToDesktop: async () => {
@@ -179,24 +204,31 @@ export const useReceiptStore = create<ReceiptState>((set, get) => ({
       deskCount += 1
     }
     await get().refresh()
-    await syncStackVisibility(get().receipts).catch(() => {})
+    await syncStackVisibility(get().prefs).catch(() => {})
   },
 
   gatherDesktopToStack: async () => {
     const desktop = get().receipts.filter((r) => r.status === 'desktop')
+    if (desktop.length === 0) return
+    if (isTauri) {
+      await Promise.all(desktop.map((r) => receiptsApi.animateCardToStack(r.id).catch(() => {})))
+      await waitMs(300)
+    }
     for (const r of desktop) {
       await receiptsApi.update(r.id, { status: 'stacked', alwaysOnTop: false })
-      if (isTauri) await receiptsApi.closeCardWindow(r.id).catch(() => {})
     }
     await get().refresh()
-    await syncStackVisibility(get().receipts).catch(() => {})
+    await syncStackVisibility(get().prefs).catch(() => {})
+    if (get().prefs.showDesktopStack) {
+      await receiptsApi.notifyStackCatch(desktop[desktop.length - 1].id).catch(() => {})
+    }
+    if (isTauri) {
+      await Promise.all(desktop.map((r) => receiptsApi.closeCardWindow(r.id).catch(() => {})))
+    }
   },
 
   deleteReceipt: async (id) => {
-    await receiptsApi.delete(id)
-    if (isTauri) await receiptsApi.closeCardWindow(id).catch(() => {})
-    await get().refresh()
-    await syncStackVisibility(get().receipts).catch(() => {})
+    await runDeleteReceiptFlow(id, buildCloseFlowDeps(get))
   },
 
   commitFreeformToCalendar: async (id) => {

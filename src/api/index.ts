@@ -161,6 +161,9 @@ export const receiptsApi = {
   closeCardWindow: (id: number) => invoke<void>(IPC.SYSTEM_RECEIPT_CLOSE_CARD, id),
   setCardTop: (id: number, alwaysOnTop: boolean) => invoke<void>(IPC.SYSTEM_RECEIPT_SET_CARD_TOP, id, alwaysOnTop),
   syncStackWindow: (visible: boolean) => invoke<void>(IPC.SYSTEM_RECEIPT_SYNC_STACK, visible),
+  setStackExpanded: (expanded: boolean) => invoke<void>(IPC.SYSTEM_RECEIPT_SET_STACK_EXPANDED, expanded),
+  animateCardToStack: (id: number) => invoke<void>(IPC.SYSTEM_RECEIPT_ANIMATE_TO_STACK, id),
+  notifyStackCatch: (id: number) => invoke<void>(IPC.SYSTEM_RECEIPT_NOTIFY_STACK_CATCH, id),
   toggleAllDesktop: () => invoke<void>(IPC.SYSTEM_RECEIPT_TOGGLE_ALL_DESKTOP),
   savePng: (base64Png: string, defaultFileName: string) =>
     invoke<ReceiptPngSaveResult>(IPC.SYSTEM_RECEIPT_SAVE_PNG, { base64Png, defaultFileName }),

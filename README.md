@@ -6,16 +6,16 @@
 
 | 平台 | 版本 / 适用场景 | 最新版本 | 文件大小 | 下载链接 |
 | --- | --- | --- | --- | --- |
-| **Windows x64（推荐）** | 标准安装版（NSIS `.exe`，支持覆盖升级） | **v0.14.0** | 2.27 MiB | [下载 Windows x64 安装包](https://github.com/LilNn999/calendar-tauri/releases/download/v0.14.0/calendar-tauri_0.14.0_x64-setup.exe) |
-| **Windows ARM64** | 适配 Surface / Snapdragon ARM 设备（NSIS `.exe`） | **v0.14.0** | 约 2.08 MiB | [下载 Windows ARM64 安装包](https://github.com/LilNn999/calendar-tauri/releases/download/v0.14.0/calendar-tauri_0.14.0_arm64-setup.exe) |
-| **macOS（Apple Silicon）** | M1–M4 芯片（`.dmg`） | **v0.14.0** | 约 5.55 MiB | [下载 macOS ARM64](https://github.com/LilNn999/calendar-tauri/releases/download/v0.14.0/calendar-tauri_0.14.0_aarch64.dmg) |
-| **Linux（Debian / Ubuntu）** | x64 安装包（`.deb`） | **v0.14.0** | 约 3.15 MiB | [下载 Linux .deb](https://github.com/LilNn999/calendar-tauri/releases/download/v0.14.0/calendar-tauri_0.14.0_amd64.deb) |
+| **Windows x64（推荐）** | 标准安装版（NSIS `.exe`，支持覆盖升级） | **v0.15.0** | 2.27 MiB | [下载 Windows x64 安装包](https://github.com/LilNn999/calendar-tauri/releases/download/v0.15.0/calendar-tauri_0.15.0_x64-setup.exe) |
+| **Windows ARM64** | 适配 Surface / Snapdragon ARM 设备（NSIS `.exe`） | **v0.15.0** | 约 2.08 MiB | [下载 Windows ARM64 安装包](https://github.com/LilNn999/calendar-tauri/releases/download/v0.15.0/calendar-tauri_0.15.0_arm64-setup.exe) |
+| **macOS（Apple Silicon）** | M1–M4 芯片（`.dmg`） | **v0.15.0** | 约 5.55 MiB | [下载 macOS ARM64](https://github.com/LilNn999/calendar-tauri/releases/download/v0.15.0/calendar-tauri_0.15.0_aarch64.dmg) |
+| **Linux（Debian / Ubuntu）** | x64 安装包（`.deb`） | **v0.15.0** | 约 3.15 MiB | [下载 Linux .deb](https://github.com/LilNn999/calendar-tauri/releases/download/v0.15.0/calendar-tauri_0.15.0_amd64.deb) |
 | **全部历史版本与校验码** | GitHub Releases | Latest | — | [前往 GitHub Releases](https://github.com/LilNn999/calendar-tauri/releases/latest) |
 
 > **各平台安装与升级说明**
 > - **Windows（`.exe`）**：支持直接覆盖升级并自动停止旧进程，**不会删除 `%APPDATA%\com.calendar.desktop\calendar.db` 中的正式数据**；从 v0.13.0 之前版本升级时，已有项目与任务将自动无损归入「默认公司」。首次运行若遇到 SmartScreen 提示，点击「更多信息 → 仍要运行」即可。
 > - **macOS（Apple Silicon）**：当前安装包未附带 Apple 付费开发者签名，拖入「应用程序」后首次打开若提示“已损坏”或“无法验证开发者”，在终端执行一次 `xattr -cr /Applications/日历.app` 后即可正常打开。
-> - **Linux（`.deb`）**：执行 `sudo apt install ./calendar-tauri_0.14.0_amd64.deb` 即可完成安装。
+> - **Linux（`.deb`）**：执行 `sudo apt install ./calendar-tauri_0.15.0_amd64.deb` 即可完成安装。
 > - **PDF 导出平台说明**：当前原生 PDF 导出基于 Windows WebView2 实现，macOS / Linux 端暂提示仅支持 Windows 版，其余日历、公司/项目层级、桌面热敏小票便签、打卡、备注、统计与悬浮窗功能三端完整可用。
 > - **多平台自动构建**：仓库已配置 [.github/workflows/release.yml](.github/workflows/release.yml)，推送 `v*` 标签即可由 GitHub Actions 自动产出上述 4 个平台的标准安装包。
 
@@ -27,17 +27,19 @@
 
 ![主日历与公司项目两级切换](docs/screenshots/calendar-hierarchy.png)
 
-### 桌面热敏小票便签系统（迷你打印机、三套质感版式与小票叠）
+### 桌面热敏小票便签系统（迷你打印机、三套质感版式与微型扇形小票叠）
 
-`Alt+R` 随时呼出迷你热敏打印机（可设桌面常驻），支持自由小票（完成后一键写入日历）与日历联动小票（任务、子任务与开关/数值/文字/时间四类每日打卡实时双向同步），内置「经典极简 / 复古热敏 / 棉纸活版」三套质感版式、三手势切纸、4 种 60fps 物理归档动画与自动收拢小票叠。
+`Alt+R` 随时呼出迷你热敏打印机（可设桌面常驻），支持自由小票（完成后一键写入日历）与日历联动小票（任务、子任务与开关/数值/文字/时间四类每日打卡实时双向同步），内置「经典极简 / 复古热敏 / 棉纸活版」三套质感版式、三手势切纸、4 种 60fps 物理归档动画与默认停靠桌面右下角且联动当前日历皮肤的微型扇形小票叠（可在设置中单独关闭显示；收进时带实体纸张滑飞与扇形接住动画，支持滚轮翻票、双击抽出或打票与单击展开列表）。
+
+> 灵感来源：桌面热敏纸打印机与便签小票交互创意借鉴自 **[Receipt Note (`00-fish/receipt-note-downloads`)](https://github.com/00-fish/receipt-note-downloads)**，并在此基础上独立重构实现，与本应用的日历任务、打卡和本地 SQLite 数据流深度融合。
 
 ![桌面热敏小票打印机与三套质感小票](docs/screenshots/receipt-printer-desktop.png)
 
-### 宽幅小票箱管理与 2× 高清 PNG 长图导出
+### 顶部「小票墙」Tab 与 2× 高清 PNG 长图导出
 
-主窗顶栏一键打开宽幅小票箱，支持按状态（桌面中 / 小票叠 / 已归档）、类型、工作区与关键词筛选，随时重贴回桌面或导出 2× 高清 PNG 长图；删除小票绝不影响日历原任务。
+主窗顶部 Tab 栏可直接切换「日历 / 数据分析 / 小票墙」，整页宽幅画廊支持按状态（桌面中 / 小票叠 / 已归档）、类型、工作区与关键词筛选，随时一键贴回桌面、收进小票叠或导出 2× 高清 PNG 长图；删除小票绝不影响日历原任务。
 
-![宽幅小票箱管理与筛选导出](docs/screenshots/receipt-box.png)
+![小票墙标签页管理与筛选导出](docs/screenshots/receipt-box.png)
 
 ### 纯日历模式、法定节假日角标与月度天数统计（新年中国红 · 浅色）
 
@@ -51,11 +53,11 @@
 
 ![未完成任务导出与温暖原木皮肤预览](docs/screenshots/task-export-wood.png)
 
-### 数据分析与习惯趋势统计（纯黑 OLED · 深色）
+### 数据分析与习惯趋势统计（极简留白 · 浅色）
 
 内置完成率环形图、每日完成率柱状图、连续完成天数、循环任务趋势与数值/时间型打卡折线图，全部使用自绘 SVG，零重型图表库依赖。
 
-![深色模式数据分析页](docs/screenshots/analytics-dark.png)
+![日间模式数据分析页](docs/screenshots/analytics-light.png)
 
 ## 功能一览
 
@@ -63,7 +65,7 @@
 - 🗓️ **多模式日历**：月视图、周视图与纯日历模式（农历、二十四节气、传统节日及 2025–2027 法定节假日「休/班」角标），支持年月面板快速跨年跳转。
 - 📈 **月度天数统计**：悬停或点击月历标题旁的统计图标，查看当月工作日、休息日、法定节假日天数与假期、调休补班安排；未收录年度自动标注为按周末估算。
 - ✅ **任务与子任务**：高/中/低优先级、普通与循环任务（每日/工作日/周末/每周/每月，支持按单日/此前/此后范围编辑与删除）、子任务拖拽排序与母子完成状态全端联动、30 天回收箱。
-- 🧾 **桌面热敏小票便签系统**：`Alt+R`（或系统托盘/界面按钮）呼出迷你热敏打印机（可设桌面常驻），保留原有悬浮窗；支持**自由小票**（桌面双击编辑、回车追加、全部完成后一键写入对应项目当日日历）与**日历联动小票**（实时双向同步任务、子任务及开关/数值/文字/时间四类每日打卡与备注，删除小票不删原任务）；内置 60fps 阻尼弹簧走纸、三手势切纸、3 套票面质感（经典极简 / 复古热敏 / 棉纸活版）、4 种物理归档动画（揉成纸团 / 斜向撕裂 / 双次 3D 对折 / 盖戳淡出，设置页可试看）及 Web Audio 合成音效，支持单张桌面置顶、小票叠自动收拢、宽幅小票箱检索与 2× 高清 PNG 长图导出。
+- 🧾 **桌面热敏小票便签系统**：`Alt+R`（或系统托盘/界面按钮）呼出迷你热敏打印机（可设桌面常驻），保留原有悬浮窗；支持**自由小票**（桌面双击编辑、回车追加、全部完成后一键写入对应项目当日日历）与**日历联动小票**（实时双向同步任务、子任务及开关/数值/文字/时间四类每日打卡与备注，删除小票不删原任务）；内置 60fps 阻尼弹簧走纸、三手势切纸、3 套票面质感（经典极简 / 复古热敏 / 棉纸活版）、4 种物理归档动画（揉成纸团 / 斜向撕裂 / 双次 3D 对折 / 盖戳淡出，设置页可试看）及 Web Audio 合成音效，支持单张桌面置顶、默认停靠桌面右下角且联动当前日历皮肤的微型扇形小票叠（可在设置中单独隐藏，带收进过渡动画、滚轮翻票与双击抽出）、顶部「小票墙」Tab 整页检索与 2× 高清 PNG 长图导出。
 - 📄 **未完成任务导出（PDF）**：任务总览一键预览并导出 A4 PDF 清单，支持按全部/公司/项目筛选及可选包含循环任务，纯只读快照不影响现有任务状态。
 - 🔥 **每日打卡与备注**：支持开关、数值、文字、时间四种打卡类型与灵活生效周期；按日期关联每日备注卡片。
 - 📊 **数据统计**：按周/月/季/年维度统计完成率、每日完成趋势、连续天数、循环任务达成度与数值打卡曲线（自绘 SVG）。
@@ -134,10 +136,10 @@ npm run tauri build
 │   └── screenshots/                            # README 界面展示截图
 ├── src/                                        # React 前端
 │   ├── components/                             #   calendar / projects / tasks / checkins / analytics / layout / ui
-│   ├── receipt/                                #   桌面热敏小票（打印机、桌面卡片窗、小票叠、小票箱、物理归档舞台）
+│   ├── receipt/                                #   桌面热敏小票（打印机、桌面卡片窗、微型扇形小票叠、物理归档舞台）
 │   ├── lib/                                    #   db / ipc-bridge / projects / holidays / lunar / task-export-* / receipt-*
 │   ├── store/                                  #   Zustand 全局状态（含 useReceiptStore）
-│   ├── pages/                                  #   CalendarPage / AnalyticsPage
+│   ├── pages/                                  #   CalendarPage / AnalyticsPage / ReceiptWallPage
 │   └── widget/                                 #   置顶悬浮窗组件
 ├── src-tauri/                                  # Rust 后端
 │   ├── src/                                    #   lib.rs / tray.rs / floating.rs / receipt_windows.rs / commands.rs / project_migration.rs / task_export.rs
@@ -159,3 +161,7 @@ npm run tauri build
 - 正式模式数据保存在应用数据目录 `com.calendar.desktop\calendar.db`（SQLite），无任何云服务。测试模式由 `启动测试窗口.bat` 启动，使用独立的 `test-calendar.db`，不会写入正式库。
 - 安装包不捆绑数据库或用户数据；卸载/升级不会删除应用数据目录中的正式库，如需彻底清除请先备份后再手动删除对应数据库。
 - 版本升级时安装器会停止旧进程、清空安装目录后写入新版本文件，应用数据目录中的正式数据保留不变。
+
+## 致谢与灵感来源
+
+- 桌面热敏纸打印机与小票便签的交互创意借鉴自项目 **[Receipt Note](https://github.com/00-fish/receipt-note-downloads)**（作者 [@00-fish](https://github.com/00-fish)）。本项目基于该灵感独立设计与编码实现，并将其与日历待办、子任务联动、每日四类打卡及本地 SQLite 存储进行了深度整合，特此致谢。

@@ -339,3 +339,77 @@ body.receipt-transparent-window #root {
   0% { opacity: 0; transform: perspective(860px) translate3d(-18px, -16px, 0) rotate(-6deg) scale(1.03); }
   100% { opacity: 1; transform: perspective(860px) translate3d(0, 0, 0) rotate(0deg) scale(1); }
 }
+
+/* ================= 小票叠（方案 B：微型扇形纸堆）收进/接住/翻票动效 ================= */
+.rn-card-to-stack {
+  animation: rnCardToStack 320ms cubic-bezier(0.32, 0.02, 0.24, 1) forwards;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+@keyframes rnCardToStack {
+  0% { opacity: 1; transform: perspective(820px) translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  38% { opacity: 0.96; transform: perspective(820px) translate3d(26px, 12px, 0) rotate(6deg) scale(0.76); }
+  100% { opacity: 0; transform: perspective(820px) translate3d(96px, 78px, 0) rotate(-8deg) scale(0.26); }
+}
+/* 宿主元素需自带 relative 或 absolute 定位上下文，避免未分层样式覆盖 Tailwind v4 的 absolute 工具类 */
+.rn-stack-serrated::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  bottom: -5px;
+  height: 6px;
+  background-image:
+    linear-gradient(135deg, var(--rn-mini-bg, #ffffff) 52%, transparent 52.5%),
+    linear-gradient(225deg, var(--rn-mini-bg, #ffffff) 52%, transparent 52.5%);
+  background-size: 10px 6px;
+  background-repeat: repeat-x;
+}
+.rn-stack-fan-catch {
+  animation: rnStackFanCatch 430ms cubic-bezier(0.22, 1.32, 0.36, 1);
+}
+@keyframes rnStackFanCatch {
+  0% { transform: scale(1) rotate(0deg); }
+  32% { transform: scale(1.08, 0.92) rotate(-5.5deg) translateY(3px); }
+  66% { transform: scale(0.97, 1.04) rotate(2deg) translateY(-2px); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.rn-stack-card-drop {
+  animation: rnStackCardDrop 360ms cubic-bezier(0.18, 0.94, 0.32, 1.08);
+}
+@keyframes rnStackCardDrop {
+  0% { opacity: 0.25; transform: translate3d(-14px, -20px, 0) rotate(-10deg) scale(1.12); }
+  65% { opacity: 1; transform: translate3d(1px, 2px, 0) rotate(1.5deg) scale(0.98); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+}
+.rn-stack-card-flip {
+  animation: rnStackCardFlip 220ms cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+@keyframes rnStackCardFlip {
+  0% { opacity: 0.72; transform: translateY(-5px) rotate(-2.5deg) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); }
+}
+.rn-stack-card-pop {
+  animation: rnStackCardPop 240ms cubic-bezier(0.25, 0.9, 0.3, 1) forwards;
+}
+@keyframes rnStackCardPop {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: translate3d(-24px, -38px, 0) scale(1.16) rotate(-7deg); }
+}
+.rn-stack-badge-pop {
+  animation: rnStackBadgePop 360ms cubic-bezier(0.22, 1.5, 0.36, 1);
+}
+@keyframes rnStackBadgePop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.42); }
+  100% { transform: scale(1); }
+}
+.rn-stack-drawer-in {
+  animation: rnStackDrawerIn 210ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: bottom right;
+}
+@keyframes rnStackDrawerIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}

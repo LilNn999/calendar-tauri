@@ -8,7 +8,11 @@ import {
   generateBarcodeBars,
   normalizeReceiptPrefs,
   resolveReceiptAppearance,
+  runArchiveReceiptFlow,
+  runDeleteReceiptFlow,
+  runMoveToStackFlow,
   selectDesktopOverflowVictim,
+  type ReceiptCardCloseFlowDeps,
   type ReceiptNote,
 } from './receipts.ts'
 import { migrateReceiptsV5 } from './receipt-migration.ts'
@@ -97,8 +101,15 @@ describe('receipts 纯函数逻辑', () => {
   })
 
   it('外观解析默认联动皮肤并支持单张覆写与上限归一', () => {
+    assert.equal(DEFAULT_RECEIPT_PREFS.showDesktopStack, true)
+    assert.equal(DEFAULT_RECEIPT_PREFS.followSkin, true)
     const prefs = normalizeReceiptPrefs({ maxOpenDesktopReceipts: 99 })
     assert.equal(prefs.maxOpenDesktopReceipts, 12)
+    assert.equal(prefs.showDesktopStack, true)
+    assert.equal(prefs.followSkin, true)
+    const hiddenStack = normalizeReceiptPrefs({ showDesktopStack: false, followSkin: false })
+    assert.equal(hiddenStack.showDesktopStack, false)
+    assert.equal(hiddenStack.followSkin, false)
     const wood = resolveReceiptAppearance('warm-wood', DEFAULT_RECEIPT_PREFS)
     assert.equal(wood.stylePreset, 'craft-letterpress')
     assert.equal(wood.housingColor, 'walnut')
@@ -176,5 +187,89 @@ describe('SQLite v5 小票表迁移与 CRUD 闭环', () => {
     assert.equal((raw.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 5)
     assert.deepEqual(await sqliteListReceipts(adapter as never), [])
     raw.close()
+  })
+})
+
+describe('桌面卡片窗自关时序与跨窗同步不变量', () => {
+  function makeDeps(log: string[], overrides: Partial<ReceiptCardCloseFlowDeps> = {}): ReceiptCardCloseFlowDeps {
+    return {
+      isDesktopRuntime: true,
+      showDesktopStack: true,
+      animateCardToStack: async (id) => { log.push(`animate:${id}`) },
+      waitMs: async (ms) => { log.push(`wait:${ms}`) },
+      updateReceipt: async (id, patch) => { log.push(`update:${id}:${patch.status ?? ''}`) },
+      deleteReceipt: async (id) => { log.push(`delete:${id}`) },
+      syncStackWindow: async (visible) => { log.push(`syncStack:${visible}`) },
+      notifyStackCatch: async (id) => { log.push(`notifyCatch:${id}`) },
+      refresh: async () => { log.push('refresh') },
+      closeCardWindow: async (id) => { log.push(`closeCard:${id}`) },
+      ...overrides,
+    }
+  }
+
+  it('卡片窗自身收拢小票时必须先写库与广播接住，最后才关闭卡片窗', async () => {
+    const log: string[] = []
+    await runMoveToStackFlow(42, { skipCardAnim: true }, makeDeps(log))
+    assert.deepEqual(log, [
+      'update:42:stacked',
+      'syncStack:true',
+      'notifyCatch:42',
+      'refresh',
+      'closeCard:42',
+    ])
+  })
+
+  it('从小票墙收拢桌面小票时先播飞入动画，再落库广播，最后关窗', async () => {
+    const log: string[] = []
+    await runMoveToStackFlow(7, { skipCardAnim: false }, makeDeps(log))
+    assert.deepEqual(log, [
+      'animate:7',
+      'wait:300',
+      'update:7:stacked',
+      'syncStack:true',
+      'notifyCatch:7',
+      'refresh',
+      'closeCard:7',
+    ])
+  })
+
+  it('设置关闭右下角小票叠时仍先落库再关窗，且不触发隐藏小票叠的接住广播', async () => {
+    const log: string[] = []
+    await runMoveToStackFlow(9, { skipCardAnim: true }, makeDeps(log, { showDesktopStack: false }))
+    assert.deepEqual(log, [
+      'update:9:stacked',
+      'syncStack:false',
+      'refresh',
+      'closeCard:9',
+    ])
+  })
+
+  it('归档与删除小票同样必须先落库/删库，最后才关闭卡片窗', async () => {
+    const archiveLog: string[] = []
+    await runArchiveReceiptFlow(15, 'crumple', '2026-12-25T12:00:00.000Z', makeDeps(archiveLog))
+    assert.deepEqual(archiveLog, [
+      'update:15:archived',
+      'syncStack:true',
+      'refresh',
+      'closeCard:15',
+    ])
+
+    const deleteLog: string[] = []
+    await runDeleteReceiptFlow(15, makeDeps(deleteLog))
+    assert.deepEqual(deleteLog, [
+      'delete:15',
+      'syncStack:true',
+      'refresh',
+      'closeCard:15',
+    ])
+  })
+
+  it('ipc-bridge 必须 await 跨窗广播，防止卡片自关前丢弃推送事件', async () => {
+    const fs = await import('node:fs')
+    const bridge = fs.readFileSync(new URL('./ipc-bridge.ts', import.meta.url), 'utf8')
+    assert.match(bridge, /async function broadcastOtherWindows\(/)
+    assert.match(bridge, /case IPC\.RECEIPTS_UPDATE:[\s\S]*?await notifyReceiptsChanged\(\)/)
+    assert.match(bridge, /case IPC\.RECEIPTS_DELETE:[\s\S]*?await notifyReceiptsChanged\(\)/)
+    assert.match(bridge, /case IPC\.SYSTEM_RECEIPT_NOTIFY_STACK_CATCH:[\s\S]*?await broadcastOtherWindows\(IPC\.PUSH_RECEIPT_STACK_CATCH/)
   })
 })

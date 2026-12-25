@@ -26,18 +26,33 @@ const STACK_LABEL: &str = "receipt-stack";
 const CARD_PREFIX: &str = "receipt-";
 const PRINTER_WIDTH: f64 = 376.0;
 const PRINTER_IDLE_HEIGHT: f64 = 470.0;
-const STACK_WIDTH: f64 = 320.0;
-const STACK_HEIGHT: f64 = 420.0;
+const STACK_COMPACT_WIDTH: f64 = 156.0;
+const STACK_COMPACT_HEIGHT: f64 = 148.0;
+const STACK_EXPANDED_WIDTH: f64 = 308.0;
+const STACK_EXPANDED_HEIGHT: f64 = 436.0;
 /// 快捷键与窗口内 keydown 之间的防抖窗口（毫秒），防止同一按键触发两次导致开完即关
 const TOGGLE_DEBOUNCE_MS: u64 = 180;
 
-#[derive(Default)]
 pub struct ReceiptWindowState {
     pub desktop_hidden: AtomicBool,
     pub printer_pinned: AtomicBool,
+    pub stack_enabled: AtomicBool,
     last_toggle_ms: AtomicU64,
     pending_preset: Mutex<Option<String>>,
     create_lock: Mutex<()>,
+}
+
+impl Default for ReceiptWindowState {
+    fn default() -> Self {
+        Self {
+            desktop_hidden: AtomicBool::new(false),
+            printer_pinned: AtomicBool::new(false),
+            stack_enabled: AtomicBool::new(true),
+            last_toggle_ms: AtomicU64::new(0),
+            pending_preset: Mutex::new(None),
+            create_lock: Mutex::new(()),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -172,7 +187,13 @@ pub fn toggle_all_desktop(app: &AppHandle) -> tauri::Result<()> {
     let next_hidden = !state.desktop_hidden.load(Ordering::Relaxed);
     state.desktop_hidden.store(next_hidden, Ordering::Relaxed);
     for (label, win) in app.webview_windows() {
-        if label == STACK_LABEL || (label.starts_with(CARD_PREFIX) && label != PRINTER_LABEL) {
+        if label == STACK_LABEL {
+            if next_hidden || !state.stack_enabled.load(Ordering::Relaxed) {
+                let _ = win.hide();
+            } else {
+                let _ = win.show();
+            }
+        } else if label.starts_with(CARD_PREFIX) && label != PRINTER_LABEL {
             if next_hidden {
                 let _ = win.hide();
             } else {
@@ -353,6 +374,9 @@ pub async fn receipt_set_card_top(
 
 #[tauri::command]
 pub async fn receipt_sync_stack_window(app: AppHandle, visible: bool) -> Result<(), String> {
+    app.state::<ReceiptWindowState>()
+        .stack_enabled
+        .store(visible, Ordering::Relaxed);
     if !visible {
         if let Some(win) = app.get_webview_window(STACK_LABEL) {
             let _ = win.hide();
@@ -374,7 +398,7 @@ pub async fn receipt_sync_stack_window(app: AppHandle, visible: bool) -> Result<
                     WebviewUrl::App("index.html".into()),
                 )
                 .title("日历 · 小票叠")
-                .inner_size(STACK_WIDTH, STACK_HEIGHT)
+                .inner_size(STACK_COMPACT_WIDTH, STACK_COMPACT_HEIGHT)
                 .resizable(false)
                 .maximizable(false)
                 .minimizable(false)
@@ -386,7 +410,19 @@ pub async fn receipt_sync_stack_window(app: AppHandle, visible: bool) -> Result<
                 .visible(false)
                 .build()
                 .map_err(|e| format!("创建小票叠窗失败: {e}"))?;
-                apply_windows_transparent_fix(&created, STACK_WIDTH, STACK_HEIGHT);
+                apply_windows_transparent_fix(&created, STACK_COMPACT_WIDTH, STACK_COMPACT_HEIGHT);
+                // 首次停靠到主屏工作区右下角，避免占用中央桌面
+                if let Ok(Some(mon)) = created.primary_monitor() {
+                    let sf = mon.scale_factor();
+                    let area = mon.work_area();
+                    let w_phys = (STACK_COMPACT_WIDTH * sf).round() as i32;
+                    let h_phys = (STACK_COMPACT_HEIGHT * sf).round() as i32;
+                    let margin_x = (24.0 * sf).round() as i32;
+                    let margin_y = (28.0 * sf).round() as i32;
+                    let target_x = area.position.x + area.size.width as i32 - w_phys - margin_x;
+                    let target_y = area.position.y + area.size.height as i32 - h_phys - margin_y;
+                    let _ = created.set_position(PhysicalPosition::new(target_x, target_y));
+                }
                 created
             }
         };
@@ -394,6 +430,7 @@ pub async fn receipt_sync_stack_window(app: AppHandle, visible: bool) -> Result<
             .state::<ReceiptWindowState>()
             .desktop_hidden
             .load(Ordering::Relaxed)
+            && !win.is_visible().unwrap_or(false)
         {
             win.show().map_err(|e| format!("显示小票叠窗失败: {e}"))?;
         }
@@ -401,6 +438,46 @@ pub async fn receipt_sync_stack_window(app: AppHandle, visible: bool) -> Result<
     })
     .await
     .map_err(|e| format!("同步小票叠窗任务失败: {e}"))?
+}
+
+/// 切换小票叠窗口展开/收起尺寸：以右下角为锚点向上/向左扩容，收起后回归紧凑角落纸堆不占桌面
+#[tauri::command]
+pub async fn receipt_set_stack_expanded(app: AppHandle, expanded: bool) -> Result<(), String> {
+    if let Some(win) = app.get_webview_window(STACK_LABEL) {
+        let (target_w, target_h) = if expanded {
+            (STACK_EXPANDED_WIDTH, STACK_EXPANDED_HEIGHT)
+        } else {
+            (STACK_COMPACT_WIDTH, STACK_COMPACT_HEIGHT)
+        };
+        let sf = win.scale_factor().unwrap_or(1.0);
+        let cur_pos = win.outer_position().ok();
+        let cur_size = win.outer_size().ok();
+        let new_w_phys = (target_w * sf).round() as i32;
+        let new_h_phys = (target_h * sf).round() as i32;
+
+        if let (Some(pos), Some(size)) = (cur_pos, cur_size) {
+            let mut next_x = pos.x + size.width as i32 - new_w_phys;
+            let mut next_y = pos.y + size.height as i32 - new_h_phys;
+            if let Ok(Some(mon)) = win.current_monitor().or_else(|_| win.primary_monitor()) {
+                let area = mon.work_area();
+                let min_x = area.position.x + (8.0 * sf).round() as i32;
+                let min_y = area.position.y + (8.0 * sf).round() as i32;
+                let max_x = area.position.x + area.size.width as i32
+                    - new_w_phys
+                    - (8.0 * sf).round() as i32;
+                let max_y = area.position.y + area.size.height as i32
+                    - new_h_phys
+                    - (8.0 * sf).round() as i32;
+                next_x = next_x.clamp(min_x, max_x.max(min_x));
+                next_y = next_y.clamp(min_y, max_y.max(min_y));
+            }
+            let _ = win.set_size(LogicalSize::new(target_w, target_h));
+            let _ = win.set_position(PhysicalPosition::new(next_x, next_y));
+        } else {
+            let _ = win.set_size(LogicalSize::new(target_w, target_h));
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]

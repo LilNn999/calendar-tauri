@@ -203,6 +203,55 @@ export const receiptAudio = {
     g.gain.setValueAtTime(0.055, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24)
     o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.25)
   },
+  stackSlideIn(enabled: boolean) {
+    const c = getCtx(enabled); if (!c) return
+    const t = c.currentTime
+    const src = c.createBufferSource(); src.buffer = noiseBuffer(c, 0.2)
+    const f = c.createBiquadFilter(); f.type = 'bandpass'
+    f.frequency.setValueAtTime(2100, t); f.frequency.exponentialRampToValueAtTime(920, t + 0.19)
+    f.Q.value = 1.4
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.006, t); g.gain.linearRampToValueAtTime(0.14, t + 0.045)
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.195)
+    src.connect(f); f.connect(g); g.connect(c.destination); src.start(t); src.stop(t + 0.21)
+  },
+  stackCatch(enabled: boolean) {
+    const c = getCtx(enabled); if (!c) return
+    const t = c.currentTime
+    const o = c.createOscillator(), og = c.createGain()
+    o.type = 'triangle'
+    o.frequency.setValueAtTime(480, t); o.frequency.exponentialRampToValueAtTime(190, t + 0.065)
+    og.gain.setValueAtTime(0.095, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.085)
+    o.connect(og); og.connect(c.destination); o.start(t); o.stop(t + 0.09)
+    const src = c.createBufferSource(); src.buffer = noiseBuffer(c, 0.075)
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(1150, t)
+    const ng = c.createGain()
+    ng.gain.setValueAtTime(0.09, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.07)
+    src.connect(f); f.connect(ng); ng.connect(c.destination); src.start(t); src.stop(t + 0.075)
+  },
+  stackFlip(enabled: boolean) {
+    const c = getCtx(enabled); if (!c) return
+    const t = c.currentTime
+    const src = c.createBufferSource(); src.buffer = noiseBuffer(c, 0.055)
+    const f = c.createBiquadFilter(); f.type = 'bandpass'
+    f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(3400, t + 0.05)
+    f.Q.value = 1.9
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.055, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.052)
+    src.connect(f); f.connect(g); g.connect(c.destination); src.start(t); src.stop(t + 0.056)
+  },
+  stackPop(enabled: boolean) {
+    const c = getCtx(enabled); if (!c) return
+    const t = c.currentTime
+    const src = c.createBufferSource(); src.buffer = noiseBuffer(c, 0.14)
+    const f = c.createBiquadFilter(); f.type = 'bandpass'
+    f.frequency.setValueAtTime(1300, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.13)
+    f.Q.value = 1.3
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.005, t); g.gain.linearRampToValueAtTime(0.11, t + 0.03)
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.135)
+    src.connect(f); f.connect(g); g.connect(c.destination); src.start(t); src.stop(t + 0.145)
+  },
   archive(enabled: boolean, effect: ReceiptArchiveEffect) {
     if (effect === 'crumple') this.crumple(enabled)
     else if (effect === 'tear') this.tear(enabled)

@@ -7,10 +7,10 @@
 | 模块 | 位置 | 职责 |
 | --- | --- | --- |
 | 应用入口 | `src/main.tsx` | 初始化桥接与数据层，路由挂载主窗 / 悬浮窗 / 热敏打印机 / 桌面小票 / 小票叠并注册应用内 `Alt+R` 兜底快捷键 |
-| 根组件 | `src/App.tsx` | 源布局 1:1：顶部 TabBar（日历 / 数据分析）+ 全屏横幅 |
+| 根组件 | `src/App.tsx` | 源布局 1:1：顶部 TabBar（日历 / 数据分析 / 小票墙）+ 全屏横幅 |
 | 悬浮窗 | `src/FloatingApp.tsx` | 挂载 `WidgetShell`（透明置顶小窗） |
-| 桌面热敏小票 | `src/receipt/`（含 `ReceiptArchiveStage.tsx`）、`src/lib/receipts.ts`、`receipt-db.ts`、`receipt-migration.ts`、`receipt-audio.ts`、`receipt-png-export.ts`、`src/store/useReceiptStore.ts`、`src/styles/receipt.css` | 双轨桌面小票系统（自由小票 + 日历联动小票，支持四类每日打卡双向同步）、三套质感版式、60fps 弹簧吐纸/切纸、4 种 60fps 物理归档特效与 Web Audio 分段音效、设置页试看、宽幅小票箱与 2× PNG 长图导出 |
-| 页面 | `src/pages/` | `CalendarPage.tsx`（主日历）/ `AnalyticsPage.tsx`（统计） |
+| 桌面热敏小票 | `src/receipt/`（含 `ReceiptArchiveStage.tsx`、`ReceiptStackApp.tsx`）、`src/pages/ReceiptWallPage.tsx`、`src/lib/receipts.ts`、`receipt-db.ts`、`receipt-migration.ts`、`receipt-audio.ts`、`receipt-png-export.ts`、`src/store/useReceiptStore.ts`、`src/styles/receipt.css` | 双轨桌面小票系统（自由小票 + 日历联动小票，支持四类每日打卡双向同步）、三套质感版式、60fps 弹簧吐纸/切纸、4 种 60fps 物理归档特效与 Web Audio 分段音效、默认右下角皮肤联动微型扇形小票叠、顶部「小票墙」Tab 与 2× PNG 长图导出 |
+| 页面 | `src/pages/` | `CalendarPage.tsx`（主日历）/ `AnalyticsPage.tsx`（统计）/ `ReceiptWallPage.tsx`（小票墙） |
 | 共享类型 | `src/shared/` | `types.ts` / `constants.ts` / `ipc-channels.ts`，公司、项目和工作区范围的实体类型来自 `src/lib/types.ts` |
 | API 层 | `src/api/index.ts` | 类型化 IPC 封装（走 `window.electronAPI`） |
 | 全局状态 | `src/store/` | Zustand store：calendar / task / project / checkin / notes / ui |

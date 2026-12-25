@@ -66,6 +66,7 @@ export interface ReceiptNote {
 
 export interface ReceiptPrefs {
   printerPinnedToDesktop: boolean
+  showDesktopStack: boolean
   printerPosX: number | null
   printerPosY: number | null
   followSkin: boolean
@@ -146,6 +147,7 @@ export const RECEIPT_PREFS_KEY = 'receiptPrefs'
 
 export const DEFAULT_RECEIPT_PREFS: ReceiptPrefs = {
   printerPinnedToDesktop: false,
+  showDesktopStack: true,
   printerPosX: null,
   printerPosY: null,
   followSkin: true,
@@ -223,6 +225,8 @@ export const RECEIPT_SKIN_PRESETS: Record<Skin, {
 
 export function normalizeReceiptPrefs(raw: Partial<ReceiptPrefs> | null | undefined): ReceiptPrefs {
   const merged = { ...DEFAULT_RECEIPT_PREFS, ...(raw ?? {}) }
+  merged.showDesktopStack = raw?.showDesktopStack === undefined ? true : Boolean(raw.showDesktopStack)
+  merged.followSkin = raw?.followSkin === undefined ? true : Boolean(raw.followSkin)
   merged.maxOpenDesktopReceipts = Math.min(12, Math.max(4, Math.round(Number(merged.maxOpenDesktopReceipts) || 8)))
   return merged
 }
@@ -320,4 +324,80 @@ export function findMissingLinkedTasks(receipt: ReceiptNote, dayTasks: Task[]): 
   if (receipt.kind !== 'linked') return []
   const linkedSet = new Set(receipt.linkedTasks.map((l) => `${l.taskId}:${l.occurrenceDate}`))
   return dayTasks.filter((t) => !t.isCompleted && !t.isFailed && !linkedSet.has(`${t.id}:${t.dueDate}`))
+}
+
+export interface ReceiptCardCloseFlowDeps {
+  isDesktopRuntime: boolean
+  showDesktopStack: boolean
+  animateCardToStack: (id: number) => Promise<void>
+  waitMs: (ms: number) => Promise<void>
+  updateReceipt: (id: number, patch: UpdateReceiptPayload) => Promise<unknown>
+  deleteReceipt: (id: number) => Promise<void>
+  syncStackWindow: (visible: boolean) => Promise<void>
+  notifyStackCatch: (id: number) => Promise<void>
+  refresh: () => Promise<void>
+  closeCardWindow: (id: number) => Promise<void>
+}
+
+/**
+ * 收进小票叠的严格时序：必须先写库并向小票叠/主窗广播完通知，最后才能关闭卡片窗。
+ * 否则当卡片窗自身发起收拢时，提前 closeCardWindow 会直接销毁当前 WebView，导致写库与广播被截断。
+ */
+export async function runMoveToStackFlow(
+  id: number,
+  opts: { skipCardAnim?: boolean } | undefined,
+  deps: ReceiptCardCloseFlowDeps,
+): Promise<void> {
+  if (deps.isDesktopRuntime && !opts?.skipCardAnim) {
+    await deps.animateCardToStack(id).catch(() => {})
+    await deps.waitMs(300)
+  }
+  await deps.updateReceipt(id, { status: 'stacked', alwaysOnTop: false })
+  if (deps.isDesktopRuntime) {
+    await deps.syncStackWindow(deps.showDesktopStack).catch(() => {})
+    if (deps.showDesktopStack) {
+      await deps.notifyStackCatch(id).catch(() => {})
+    }
+  }
+  await deps.refresh()
+  if (deps.isDesktopRuntime) {
+    await deps.closeCardWindow(id).catch(() => {})
+  }
+}
+
+/** 归档小票的严格时序：先落库与广播，最后再关闭卡片窗（避免卡片窗自毁截断写库/推送） */
+export async function runArchiveReceiptFlow(
+  id: number,
+  effect: ReceiptArchiveEffect,
+  archivedAt: string,
+  deps: ReceiptCardCloseFlowDeps,
+): Promise<void> {
+  await deps.updateReceipt(id, {
+    status: 'archived',
+    alwaysOnTop: false,
+    archiveEffect: effect,
+    archivedAt,
+  })
+  if (deps.isDesktopRuntime) {
+    await deps.syncStackWindow(deps.showDesktopStack).catch(() => {})
+  }
+  await deps.refresh()
+  if (deps.isDesktopRuntime) {
+    await deps.closeCardWindow(id).catch(() => {})
+  }
+}
+
+/** 删除小票的严格时序：先删库与广播，最后再关闭卡片窗 */
+export async function runDeleteReceiptFlow(
+  id: number,
+  deps: ReceiptCardCloseFlowDeps,
+): Promise<void> {
+  await deps.deleteReceipt(id)
+  if (deps.isDesktopRuntime) {
+    await deps.syncStackWindow(deps.showDesktopStack).catch(() => {})
+  }
+  await deps.refresh()
+  if (deps.isDesktopRuntime) {
+    await deps.closeCardWindow(id).catch(() => {})
+  }
 }

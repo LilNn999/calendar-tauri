@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { TabBar } from '@/components/layout/TabBar'
 import { CalendarPage } from '@/pages/CalendarPage'
 import { AnalyticsPage } from '@/pages/AnalyticsPage'
+import { ReceiptWallPage } from '@/pages/ReceiptWallPage'
 import { AchievementToastListener } from '@/components/streaks/AchievementToast'
 import { WhatsNewDialog } from '@/components/layout/WhatsNewDialog'
 import { Maximize, X } from 'lucide-react'
@@ -11,7 +12,7 @@ import { useProjectStore } from '@/store/useProjectStore'
 import { useUIStore } from '@/store/useUIStore'
 import { scopeKey } from '@/lib/projects'
 
-type TabId = 'calendar' | 'analytics'
+export type TabId = 'calendar' | 'analytics' | 'receipts'
 
 export function App() {
   const workspaceKey = useProjectStore((state) => scopeKey(state.selectedScope))
@@ -65,7 +66,13 @@ export function App() {
       )}
 
       <div className="flex-1 overflow-hidden flex flex-col">
-        {activeTab === 'calendar' ? <CalendarPage key={workspaceKey} /> : <AnalyticsPage key={workspaceKey} />}
+        {activeTab === 'calendar' ? (
+          <CalendarPage key={workspaceKey} />
+        ) : activeTab === 'analytics' ? (
+          <AnalyticsPage key={workspaceKey} />
+        ) : (
+          <ReceiptWallPage key={workspaceKey} />
+        )}
       </div>
 
       <AchievementToastListener />
