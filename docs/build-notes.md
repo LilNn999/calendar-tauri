@@ -693,3 +693,22 @@
 - 模板校验：生成的 `installer.nsi`（945 行）对比打包前备份的 `0.13.2` 基线仅 3 行预期变化——`VERSION`（`0.13.2` → `0.14.0`）、`VERSIONWITHBUILD`（`0.13.2.0` → `0.14.0.0`）、`ESTIMATEDSIZE`（`5296` → `5479` KiB）；其余 942 行完全一致，覆盖升级默认项、带版本窗口标题与 `NSIS_HOOK_PREINSTALL` 均保持。
 - 数据检查：`dist` 无 `.db`/`.sqlite`/`.sqlite3` 文件，`bundle.resources` 未配置；安装包不携带数据库或用户数据。
 - 注意事项：安装包与测试窗口均未由代理启动，正在运行的正式版进程（`D:\日历\calendar-tauri.exe`）未受影响；由用户自行双击 `安装包/日历_0.14.0_x64-setup.exe` 覆盖升级安装；源码与 `v0.14.0` 标签同步推送至 GitHub，触发 4 端自动发版工作流。
+
+
+## 2026-12-25 0.15.0 正式版
+
+- 时间：2026-12-25 22:38:29（北京时间，完成正式安装包交付与校验）。
+- 分支：`feat/company-hierarchy`；发布源码提交：`47733b1de29e0ae016b682ee77562b093a462de2`（`release: 0.15.0 顶部小票墙标签页、右下角皮肤联动扇形小票叠与交互修复`），构建记录另行提交，并快进同步至 GitHub `main` 与标签 `v0.15.0`。
+- 版本：`0.15.0`（新增顶部「小票墙」主标签页、角落微型扇形小票叠默认展示与皮肤联动设置，按语义化版本递增次版本号；`package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`、`src/data/whatsNew.ts`、`CHANGELOG.md`、`README.md`、`PROJECT_MAP.md` 同步一致）。
+- 命令：`npm test`；`npm run build`；`cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`；`cargo test --manifest-path src-tauri/Cargo.toml`；`npm run tauri build`；`node scripts/check-test-build-stale.mjs`。
+- 正式构建：成功，退出码 0，前端生产构建 4.96 秒，Cargo release 编译 2 分 17 秒，总耗时 2 分 35 秒，NSIS 打包成功。
+- 安装包源文件：`src-tauri/target/release/bundle/nsis/日历_0.15.0_x64-setup.exe`。
+- 已交付：`安装包/日历_0.15.0_x64-setup.exe`，2,384,283 bytes（约 2.27 MiB）。
+- SHA256：`DC4C76AE01345A69B7BFE78942F1704651067FF1F558D904E32F57855649110F`；源文件与交付副本一致，Windows 文件版本与产品版本均为 `0.15.0`。
+- 测试版主程序：`src-tauri/target/release/calendar-tauri.exe`，5,620,224 bytes（约 5.36 MiB），Windows 文件版本与产品版本均为 `0.15.0`，SHA256 `89BF759EE9C69D2DEC8F344B7D8BF8D5F04D5F283C698B79AEBCB538DF111E6A`；`node scripts/check-test-build-stale.mjs` 输出 `0`。
+- 本次改动：① 主导航升级为「日历 / 数据分析 / 小票墙」三 Tab，移除原 `ReceiptBoxDialog` 弹窗，新增整页宽幅 `src/pages/ReceiptWallPage.tsx`，主标题栏右侧按钮直接呼出热敏打印机；② 重构 `src/receipt/ReceiptStackApp.tsx` 与 `src-tauri/src/receipt_windows.rs` 为默认停靠主屏右下角的 `156×148` 角落微型扇形小票叠（含紧凑空态、3 层扇形纸角预览、滚轮翻票、双击抽出/打票、单击向左上展开至 `308×436` 并失焦收起、拖动移位及实体滑飞接住动效与音效），在设置页新增「桌面右下角显示小票叠」独立开关（`showDesktopStack`）并默认实时联动当前日历皮肤（修复打印时写死静态色值的问题）；③ 修复桌面卡片窗直接点「收拢」时因先关闭自身 WebView 导致写库与跨窗通知被截断的问题，将 `ipc-bridge.ts` 跨窗事件广播改为显式 `await`，并在 `receipts.ts` / `useReceiptStore.ts` 严格固定「先写库、同步与广播，最后关窗」时序（同时加固归档与删除）；④ 修复 `receipt.css` 未分层 `.rn-stack-serrated` 覆盖 Tailwind v4 `absolute` 导致背纸下垂、优化紧凑角标与锯齿缝隙、修复 `TaskOverviewPanel` 标题行换行；⑤ 更新 README 灵感致谢说明（Receipt Note / `00-fish`）与 4 张日间极简 2.7K 截图。
+- 公告：在 `src/data/whatsNew.ts` 新增 `0.15.0` 版本公告（3 条功能说明 + 2 条修复说明，日期 `2026-12-25`），保留全部历史版本公告。
+- 验证：前端 `npm test` 214/214 通过（含新增 5 项自关时序与 `await` 广播守卫单测），Rust `cargo test` 通过，`cargo fmt --check` 通过，`npm run build` 无错误；右下角默认小票叠、设置开关、皮肤联动与收拢同步逻辑已由用户在测试窗口实测确认通过，4 张 `v0.15.0` 截图与 `ReceiptStackApp` 渲染细节均通过高分辨视觉核验。
+- 模板校验：生成的 `installer.nsi`（945 行）对比打包前备份的 `0.14.0` 基线仅 3 行预期变化——`VERSION`（`0.14.0` → `0.15.0`）、`VERSIONWITHBUILD`（`0.14.0.0` → `0.15.0.0`）、`ESTIMATEDSIZE`（`5479` → `5488` KiB）；其余 942 行完全一致，覆盖升级默认项、带版本窗口标题与 `NSIS_HOOK_PREINSTALL` 均保持。
+- 数据检查：`dist` 无 `.db`/`.sqlite`/`.sqlite3` 文件，`bundle.resources` 未配置；安装包不携带数据库或用户数据。
+- 注意事项：安装包与测试窗口均未由代理启动，由用户自行双击 `安装包/日历_0.15.0_x64-setup.exe` 覆盖升级安装；源码与 `v0.15.0` 标签同步推送至 GitHub，触发 4 端自动发版工作流。
