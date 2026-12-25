@@ -27,6 +27,18 @@
 
 ![主日历与公司项目两级切换](docs/screenshots/calendar-hierarchy.png)
 
+### 桌面热敏小票便签系统（迷你打印机、三套质感版式与小票叠）
+
+`Alt+R` 随时呼出迷你热敏打印机（可设桌面常驻），支持自由小票（完成后一键写入日历）与日历联动小票（任务、子任务与开关/数值/文字/时间四类每日打卡实时双向同步），内置「经典极简 / 复古热敏 / 棉纸活版」三套质感版式、三手势切纸、4 种 60fps 物理归档动画与自动收拢小票叠。
+
+![桌面热敏小票打印机与三套质感小票](docs/screenshots/receipt-printer-desktop.png)
+
+### 宽幅小票箱管理与 2× 高清 PNG 长图导出
+
+主窗顶栏一键打开宽幅小票箱，支持按状态（桌面中 / 小票叠 / 已归档）、类型、工作区与关键词筛选，随时重贴回桌面或导出 2× 高清 PNG 长图；删除小票绝不影响日历原任务。
+
+![宽幅小票箱管理与筛选导出](docs/screenshots/receipt-box.png)
+
 ### 纯日历模式、法定节假日角标与月度天数统计（新年中国红 · 浅色）
 
 内置 1900–2100 年农历、二十四节气及 2025–2027 年国务院办公厅放假调休数据，月历标题旁可悬停/点击查看当月工作日、休息日、法定节假日与补班详情。
@@ -132,7 +144,7 @@ npm run tauri build
 │   ├── capabilities/                           #   最小权限集
 │   ├── windows/                                #   NSIS 模板与安装清理钩子
 │   └── tauri.conf.json
-└── scripts/                                    # 构建检测、图标生成与旧版数据迁移脚本
+└── scripts/                                    # 构建检测与图标生成脚本
 ```
 
 ## 常见问题
@@ -141,24 +153,6 @@ npm run tauri build
 - **链接失败 / 找不到 `link.exe`**：未安装 VS Build Tools 的 C++ 桌面开发负载。
 - **`npm run tauri dev` 白屏**：确认 `npm run dev` 先行启动或端口 1420 未被占用。
 - **托盘不显示**：Windows 需重新登录或等待 Explorer 刷新托盘图标。
-
-## 旧版 daily-calendar 数据迁移
-
-根目录的 `迁移数据.cmd` 可直接导入旧版 daily-calendar（旧“日历”）数据。脚本使用 Windows 自带的 SQLite 组件，**不需要 Node.js、npm 或第三方依赖**。
-
-1. 完全退出旧版 daily-calendar 和当前“日历”（含托盘图标，右键退出）。
-2. 双击 `迁移数据.cmd`。
-3. 若当前库已有数据，输入 `Y` 覆盖并导入（会先自动备份），输入 `N` 合并导入（不覆盖现有数据），其他输入取消。
-4. 按提示再次输入 `Y` 确认执行；迁移完成后重启当前“日历”。
-
-说明：
-
-- 默认旧数据源为 `%APPDATA%\daily-calendar\calendar.db`。请勿使用安装目录 `...\resources\prisma\dev.db`，那是空模板库。
-- 覆盖模式会备份后清空当前任务、子任务、打卡、备注和已解锁成就，再写入旧数据；不会删除成就定义，并会迁移旧版悬浮窗设置、主题和最近失败打卡日期。
-- 合并模式按旧数据源任务/打卡 ID 记录已导入项，重复运行不会再次追加相同数据；若两版存在同名任务或打卡，仍可能显示两份，希望完全以旧数据为准时请选择覆盖模式。
-- 迁移前自动备份到 `%APPDATA%\com.calendar.desktop\migration-backups\`，脚本会显示备份路径与 SHA256。
-- 旧版数据库不在默认位置时可直接指定：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\migrate-daily-calendar.ps1 -SourceDb "数据库文件路径"`。
-- 高级参数：`-SourceDb`、`-TargetDb`、`-BackupDir`、`-Overwrite`、`-Merge`、`-Force`、`-Yes`。
 
 ## 数据与隐私
 
